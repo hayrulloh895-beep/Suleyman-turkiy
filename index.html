@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Menyu</title>
+<style>
+  :root {
+    --bg: #1d1f26;
+    --card: #262932;
+    --text: #f2f2f2;
+    --muted: #a7abb5;
+    --accent: #6b4a12;
+    --green: #3fa34d;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: "Segoe UI", Roboto, Arial, sans-serif;
+  }
+  header {
+    background: var(--accent);
+    padding: 20px 16px;
+    text-align: center;
+  }
+  header h1 { margin: 0; font-size: 28px; letter-spacing: .5px; }
+  main { max-width: 1280px; margin: 0 auto; padding: 24px 16px 48px; }
+  h2 { font-size: 22px; margin: 32px 0 16px; color: var(--muted); font-weight: 600; }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: 20px;
+  }
+  .card {
+    background: var(--card);
+    border-radius: 16px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    transition: transform .2s, box-shadow .2s;
+  }
+  .card:hover { transform: translateY(-4px); box-shadow: 0 10px 24px rgba(0,0,0,.35); }
+  .card img { width: 100%; aspect-ratio: 1 / 1; object-fit: cover; display: block; }
+  .info { padding: 14px 16px 18px; display: flex; flex-direction: column; gap: 10px; flex: 1; }
+  .name { font-size: 18px; font-weight: 600; margin: 0; }
+  .row { display: flex; align-items: center; justify-content: space-between; margin-top: auto; }
+  .price { font-size: 22px; font-weight: 700; }
+  .price small { font-size: 14px; color: var(--muted); font-weight: 500; }
+  .btn {
+    border: 1.5px solid var(--green);
+    color: var(--green);
+    background: transparent;
+    border-radius: 999px;
+    padding: 8px 18px;
+    font-size: 15px;
+    cursor: pointer;
+  }
+  .btn:hover { background: var(--green); color: #fff; }
+</style>
+</head>
+<body>
+<header><h1>Menyu</h1></header>
+<main>
+  <h2>Shashliklar</h2>
+  <div class="grid" id="shashlik"></div>
+
+  <h2>Asosiy taomlar</h2>
+  <div class="grid" id="asosiy"></div>
+
+  <h2>Assortilar</h2>
+  <div class="grid" id="assorti"></div>
+</main>
+
+<script>
+  const menu = {
+    shashlik: [
+      { name: "Шашлык Крылышки",          price: 20000, img: "shashlik-krylyshki" },
+      { name: "Шашлык Куриный",           price: 20000, img: "shashlik-kuriny" },
+      { name: "Шашлык Молотый",           price: 23000, img: "shashlik-molotiy" },
+      { name: "Шашлык из печени",         price: 22000, img: "shashlik-pechen" },
+      { name: "Шашлык Жаз (Говядина)",    price: 25000, img: "shashlik-zhaz-govyadina" },
+      { name: "Шашлык Жаз (Баранина)",    price: 25000, img: "shashlik-zhaz-baranina" },
+      { name: "Шашлык Рулет (Молотый)",   price: 28000, img: "shashlik-rulet-molotiy" },
+      { name: "Шашлык Рулет (Жаз)",       price: 28000, img: "shashlik-rulet-zhaz" },
+    ],
+    asosiy: [
+      { name: "Олтин Жужа 300гр",         price: 39000,  img: "oltin-juja-300" },
+      { name: "Олтин Жужа Кг",            price: 130000, img: "oltin-juja-kg" },
+      { name: "Манты",                    price: 50000,  img: "manty" },
+      { name: "Плов",                     price: 51000,  img: "plov" },
+      { name: "Бешбармак",                price: 120000, img: "beshbarmak" },
+      { name: "Кофте",                    price: 190000, img: "kofte" },
+    ],
+    assorti: [
+      { name: "Миллий Ассорти",              price: 750000, img: "milliy-assorti" },
+      { name: "Ассорти Европа (на 4 персоны)", price: 920000, img: "assorti-evropa" },
+    ],
+  };
+
+  const fmt = n => n.toLocaleString("ru-RU").replace(/ /g, " ");
+
+  for (const [section, items] of Object.entries(menu)) {
+    document.getElementById(section).innerHTML = items.map(it => `
+      <div class="card">
+        <img src="images/${it.img}.jpg" alt="${it.name}" loading="lazy">
+        <div class="info">
+          <p class="name">${it.name}</p>
+          <div class="row">
+            <span class="price">${fmt(it.price)} <small>so'm</small></span>
+            <button class="btn">Savatga</button>
+          </div>
+        </div>
+      </div>`).join("");
+  }
+</script>
+</body>
+</html>
