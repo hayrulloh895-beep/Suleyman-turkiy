@@ -3,117 +3,503 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Menyu</title>
+<title>Axmad Oltin Jo'ja — oilaviy restoranlar tarmog'i</title>
+<meta name="description" content="Axmad Oltin Jo'ja — 2000-yildan beri oilaviy retsept asosida tayyorlanadigan oltin jo'ja. 5 ta filial, 360+ taom, Toshkent bo'ylab yetkazib berish.">
+<link rel="icon" href="images/logo-belgi.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700;800;900&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
   :root {
-    --bg: #1d1f26;
-    --card: #262932;
-    --text: #f2f2f2;
-    --muted: #a7abb5;
-    --accent: #6b4a12;
-    --green: #3fa34d;
+    --yellow: #ffd11f;
+    --yellow-dark: #e6b800;
+    --blue: #3b6ea8;
+    --ink: #141414;
+    --ink-2: #1f1f1f;
+    --cream: #fbf6ec;
+    --paper: #ffffff;
+    --text: #222;
+    --muted: #6b6b6b;
+    --radius: 20px;
   }
   * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
   body {
     margin: 0;
-    background: var(--bg);
+    font-family: "Inter", system-ui, sans-serif;
     color: var(--text);
-    font-family: "Segoe UI", Roboto, Arial, sans-serif;
+    background: var(--cream);
+    line-height: 1.6;
   }
-  header {
-    background: var(--accent);
-    padding: 20px 16px;
-    text-align: center;
-  }
-  header h1 { margin: 0; font-size: 28px; letter-spacing: .5px; }
-  main { max-width: 1280px; margin: 0 auto; padding: 24px 16px 48px; }
-  h2 { font-size: 22px; margin: 32px 0 16px; color: var(--muted); font-weight: 600; }
-  .grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-    gap: 20px;
-  }
-  .card {
-    background: var(--card);
-    border-radius: 16px;
-    overflow: hidden;
-    display: flex;
-    flex-direction: column;
-    transition: transform .2s, box-shadow .2s;
-  }
-  .card:hover { transform: translateY(-4px); box-shadow: 0 10px 24px rgba(0,0,0,.35); }
-  .card img { width: 100%; aspect-ratio: 1 / 1; object-fit: cover; display: block; }
-  .info { padding: 14px 16px 18px; display: flex; flex-direction: column; gap: 10px; flex: 1; }
-  .name { font-size: 18px; font-weight: 600; margin: 0; }
-  .row { display: flex; align-items: center; justify-content: space-between; margin-top: auto; }
-  .price { font-size: 22px; font-weight: 700; }
-  .price small { font-size: 14px; color: var(--muted); font-weight: 500; }
+  img { max-width: 100%; display: block; }
+  a { color: inherit; }
+  h1, h2, h3 { font-family: "Montserrat", sans-serif; line-height: 1.15; margin: 0; }
+  .wrap { max-width: 1200px; margin: 0 auto; padding: 0 20px; }
   .btn {
-    border: 1.5px solid var(--green);
-    color: var(--green);
-    background: transparent;
-    border-radius: 999px;
-    padding: 8px 18px;
-    font-size: 15px;
-    cursor: pointer;
+    display: inline-flex; align-items: center; gap: 8px;
+    font-family: "Montserrat", sans-serif; font-weight: 700; font-size: 15px;
+    padding: 14px 26px; border-radius: 999px; text-decoration: none;
+    border: 2px solid transparent; cursor: pointer; transition: .2s;
   }
-  .btn:hover { background: var(--green); color: #fff; }
+  .btn-yellow { background: var(--yellow); color: var(--ink); }
+  .btn-yellow:hover { background: var(--yellow-dark); transform: translateY(-2px); }
+  .btn-ghost { border-color: rgba(255,255,255,.6); color: #fff; }
+  .btn-ghost:hover { background: #fff; color: var(--ink); }
+  .btn-dark { background: var(--ink); color: #fff; }
+  .btn-dark:hover { background: #000; transform: translateY(-2px); }
+  .tag {
+    display: inline-block; font-family: "Montserrat"; font-weight: 700; font-size: 13px;
+    letter-spacing: 2px; text-transform: uppercase; color: var(--yellow-dark); margin-bottom: 12px;
+  }
+  section { padding: 90px 0; }
+  .section-head { text-align: center; max-width: 640px; margin: 0 auto 48px; }
+  .section-head h2 { font-size: clamp(28px, 4vw, 42px); font-weight: 800; }
+  .section-head p { color: var(--muted); margin: 14px 0 0; }
+
+  /* ---------- Header ---------- */
+  header {
+    position: fixed; inset: 0 0 auto 0; z-index: 50;
+    transition: background .3s, box-shadow .3s;
+  }
+  header.scrolled { background: rgba(20,20,20,.95); box-shadow: 0 4px 20px rgba(0,0,0,.25); backdrop-filter: blur(8px); }
+  .nav { display: flex; align-items: center; justify-content: space-between; height: 76px; }
+  .brand { display: flex; align-items: center; gap: 12px; text-decoration: none; color: #fff; }
+  .brand img { width: 48px; height: 48px; border-radius: 10px; background: #fff; padding: 3px; }
+  .brand b { font-family: "Montserrat"; font-weight: 900; font-size: 20px; letter-spacing: 1px; display: block; line-height: 1; }
+  .brand small { font-family: "Montserrat"; font-weight: 600; font-size: 11px; letter-spacing: 3px; color: var(--yellow); }
+  .menu { display: flex; gap: 28px; list-style: none; margin: 0; padding: 0; }
+  .menu a { color: #fff; text-decoration: none; font-weight: 500; font-size: 15px; opacity: .9; }
+  .menu a:hover { color: var(--yellow); opacity: 1; }
+  .nav-right { display: flex; align-items: center; gap: 16px; }
+  .phone { color: #fff; text-decoration: none; font-family: "Montserrat"; font-weight: 700; white-space: nowrap; }
+  .burger { display: none; background: none; border: 0; color: #fff; font-size: 28px; cursor: pointer; }
+
+  /* ---------- Hero ---------- */
+  .hero {
+    position: relative; min-height: 100vh; display: flex; align-items: center;
+    color: #fff; padding: 120px 0 80px;
+    background: linear-gradient(100deg, rgba(10,10,10,.92) 0%, rgba(10,10,10,.75) 45%, rgba(10,10,10,.25) 100%),
+                url("images/milliy-assorti.jpg") center / cover no-repeat;
+  }
+  .hero-grid { display: grid; grid-template-columns: 1.2fr .8fr; gap: 40px; align-items: center; }
+  .hero h1 { font-size: clamp(38px, 6vw, 72px); font-weight: 900; }
+  .hero h1 span { color: var(--yellow); }
+  .hero p.lead { font-size: 19px; opacity: .9; max-width: 540px; margin: 22px 0 34px; }
+  .hero-actions { display: flex; flex-wrap: wrap; gap: 14px; }
+  .hero-logo {
+    justify-self: center; width: min(340px, 80%); aspect-ratio: 1; background: #fff;
+    border-radius: 36px; padding: 26px; box-shadow: 0 0 0 10px rgba(255,209,31,.35), 0 30px 60px rgba(0,0,0,.4);
+    animation: float 5s ease-in-out infinite;
+  }
+  @keyframes float { 50% { transform: translateY(-14px); } }
+  .hero-badges { display: flex; flex-wrap: wrap; gap: 22px; margin-top: 44px; font-size: 14px; opacity: .9; }
+  .hero-badges div { display: flex; align-items: center; gap: 8px; }
+
+  /* ---------- Stats ---------- */
+  .stats { background: var(--yellow); padding: 46px 0; }
+  .stats-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px; text-align: center; }
+  .stats b { display: block; font-family: "Montserrat"; font-weight: 900; font-size: clamp(32px, 4vw, 48px); color: var(--ink); line-height: 1.1; }
+  .stats span { font-weight: 600; color: #3a3000; }
+
+  /* ---------- About ---------- */
+  .about-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 60px; align-items: center; }
+  .about-img { position: relative; }
+  .about-img img { border-radius: var(--radius); box-shadow: 0 30px 60px rgba(0,0,0,.18); }
+  .about-img .since {
+    position: absolute; right: -18px; bottom: -18px; background: var(--ink); color: #fff;
+    border-radius: 18px; padding: 18px 24px; text-align: center; border: 4px solid var(--yellow);
+  }
+  .since b { display: block; font-family: "Montserrat"; font-size: 34px; font-weight: 900; color: var(--yellow); line-height: 1; }
+  .about h2 { font-size: clamp(28px, 4vw, 42px); font-weight: 800; margin-bottom: 20px; }
+  .about p { color: #444; }
+  .checks { list-style: none; padding: 0; margin: 24px 0 0; display: grid; gap: 12px; }
+  .checks li { display: flex; gap: 12px; align-items: flex-start; font-weight: 500; }
+  .checks li::before { content: "✓"; flex: none; width: 26px; height: 26px; border-radius: 50%; background: var(--yellow); display: grid; place-items: center; font-weight: 800; font-size: 14px; }
+
+  /* ---------- Dishes ---------- */
+  .dishes { background: var(--ink); color: #fff; }
+  .dishes .section-head p { color: #aaa; }
+  .tabs { display: flex; justify-content: center; flex-wrap: wrap; gap: 10px; margin-bottom: 36px; }
+  .tab {
+    background: transparent; color: #fff; border: 1.5px solid #444; border-radius: 999px;
+    padding: 10px 22px; font-family: "Montserrat"; font-weight: 600; cursor: pointer; transition: .2s;
+  }
+  .tab.active, .tab:hover { background: var(--yellow); color: var(--ink); border-color: var(--yellow); }
+  .dish-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 22px; }
+  .dish { background: var(--ink-2); border-radius: var(--radius); overflow: hidden; transition: .25s; }
+  .dish:hover { transform: translateY(-6px); box-shadow: 0 18px 36px rgba(0,0,0,.45); }
+  .dish .ph { overflow: hidden; aspect-ratio: 1; }
+  .dish img { width: 100%; height: 100%; object-fit: cover; transition: transform .5s; }
+  .dish:hover img { transform: scale(1.07); }
+  .dish .body { padding: 16px 18px 20px; }
+  .dish h3 { font-size: 17px; font-weight: 700; margin-bottom: 10px; }
+  .dish .price { font-family: "Montserrat"; font-weight: 800; font-size: 20px; color: var(--yellow); }
+  .dish .price small { font-size: 13px; color: #999; font-weight: 600; }
+  .center { text-align: center; margin-top: 44px; }
+
+  /* ---------- Features ---------- */
+  .feat-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 22px; }
+  .feat { background: var(--paper); border-radius: var(--radius); padding: 30px 24px; box-shadow: 0 6px 24px rgba(0,0,0,.05); transition: .25s; }
+  .feat:hover { transform: translateY(-6px); box-shadow: 0 16px 36px rgba(0,0,0,.1); }
+  .feat .ic { width: 58px; height: 58px; border-radius: 16px; background: var(--yellow); display: grid; place-items: center; font-size: 28px; margin-bottom: 18px; }
+  .feat h3 { font-size: 18px; margin-bottom: 8px; }
+  .feat p { margin: 0; color: var(--muted); font-size: 15px; }
+
+  /* ---------- Branches ---------- */
+  .branches { background: var(--paper); }
+  .br-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 22px; }
+  .br {
+    border: 1.5px solid #eee; border-radius: var(--radius); padding: 26px; display: flex; flex-direction: column; gap: 10px;
+    transition: .25s; background: var(--cream);
+  }
+  .br:hover { border-color: var(--yellow); box-shadow: 0 14px 30px rgba(0,0,0,.08); }
+  .br h3 { font-size: 21px; display: flex; align-items: center; gap: 10px; }
+  .br h3::before { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--yellow); box-shadow: 0 0 0 4px rgba(255,209,31,.3); }
+  .br .row { display: flex; gap: 10px; color: #444; font-size: 15px; }
+  .br .row span:first-child { flex: none; }
+  .br .acts { display: flex; gap: 10px; margin-top: auto; padding-top: 10px; flex-wrap: wrap; }
+  .br .acts a { font-size: 14px; padding: 10px 18px; }
+
+  /* ---------- App / CTA ---------- */
+  .cta {
+    background: linear-gradient(120deg, var(--yellow) 0%, #ffe066 100%);
+    border-radius: 32px; padding: 56px; display: grid; grid-template-columns: 1.3fr .7fr; gap: 30px; align-items: center;
+    position: relative; overflow: hidden;
+  }
+  .cta h2 { font-size: clamp(26px, 3.5vw, 40px); font-weight: 900; color: var(--ink); }
+  .cta p { color: #3a3000; font-size: 17px; margin: 14px 0 26px; }
+  .cta .stores { display: flex; flex-wrap: wrap; gap: 12px; }
+  .cta img { width: 100%; max-width: 260px; justify-self: center; }
+
+  /* ---------- Footer ---------- */
+  footer { background: var(--ink); color: #bbb; padding: 70px 0 30px; }
+  .foot-grid { display: grid; grid-template-columns: 1.4fr 1fr 1fr 1fr; gap: 40px; }
+  footer h4 { color: #fff; font-family: "Montserrat"; font-size: 16px; margin: 0 0 16px; }
+  footer ul { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; }
+  footer a { text-decoration: none; }
+  footer a:hover { color: var(--yellow); }
+  .foot-logo { width: 130px; background: #fff; border-radius: 16px; padding: 10px; margin-bottom: 16px; }
+  .socials { display: flex; gap: 10px; margin-top: 18px; }
+  .socials a { width: 42px; height: 42px; border-radius: 50%; background: #2a2a2a; display: grid; place-items: center; transition: .2s; }
+  .socials a:hover { background: var(--yellow); color: var(--ink); }
+  .socials svg { width: 20px; height: 20px; fill: currentColor; }
+  .copy { border-top: 1px solid #2a2a2a; margin-top: 50px; padding-top: 24px; text-align: center; font-size: 14px; }
+
+  /* Floating call button */
+  .fab {
+    position: fixed; right: 20px; bottom: 20px; z-index: 60; width: 60px; height: 60px; border-radius: 50%;
+    background: var(--yellow); display: grid; place-items: center; box-shadow: 0 10px 25px rgba(0,0,0,.3);
+    font-size: 26px; text-decoration: none; animation: pulse 2s infinite;
+  }
+  @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(255,209,31,.7); } 70% { box-shadow: 0 0 0 18px rgba(255,209,31,0); } 100% { box-shadow: 0 0 0 0 rgba(255,209,31,0); } }
+
+  /* Reveal animation */
+  .reveal { opacity: 0; transform: translateY(30px); transition: opacity .7s, transform .7s; }
+  .reveal.in { opacity: 1; transform: none; }
+
+  /* ---------- Responsive ---------- */
+  @media (max-width: 960px) {
+    .menu, .phone { display: none; }
+    .burger { display: block; }
+    .menu.open {
+      display: flex; flex-direction: column; position: absolute; top: 76px; left: 0; right: 0;
+      background: rgba(20,20,20,.98); padding: 20px; gap: 18px;
+    }
+    .hero-grid, .about-grid, .cta { grid-template-columns: 1fr; }
+    .hero-logo { width: 220px; order: -1; padding: 22px; }
+    .stats-grid { grid-template-columns: repeat(2, 1fr); }
+    .feat-grid { grid-template-columns: repeat(2, 1fr); }
+    .foot-grid { grid-template-columns: 1fr 1fr; }
+    .about-img .since { right: 10px; bottom: -18px; }
+    .cta { padding: 36px 26px; }
+    .cta img { max-width: 180px; }
+  }
+  @media (max-width: 560px) {
+    section { padding: 64px 0; }
+    .wrap { padding: 0 16px; }
+    .feat-grid, .foot-grid { grid-template-columns: 1fr; }
+    .br-grid { grid-template-columns: 1fr; }
+    .nav-right .btn { display: none; }
+    .hero { text-align: center; }
+    .hero p.lead { margin-left: auto; margin-right: auto; }
+    .hero-actions, .hero-badges { justify-content: center; }
+    .dish-grid { grid-template-columns: repeat(2, 1fr); gap: 12px; }
+    .dish .body { padding: 12px; }
+    .dish h3 { font-size: 14px; margin-bottom: 6px; }
+    .dish .price { font-size: 16px; }
+  }
 </style>
 </head>
 <body>
-<header><h1>Menyu</h1></header>
-<main>
-  <h2>Shashliklar</h2>
-  <div class="grid" id="shashlik"></div>
 
-  <h2>Asosiy taomlar</h2>
-  <div class="grid" id="asosiy"></div>
+<!-- ============ HEADER ============ -->
+<header id="top">
+  <div class="wrap nav">
+    <a class="brand" href="#">
+      <img src="images/logo-belgi.svg" alt="Axmad Oltin Jo'ja logotipi">
+      <div><b>AXMAD</b><small>OLTIN JO'JA</small></div>
+    </a>
+    <ul class="menu" id="menu">
+      <li><a href="#about">Biz haqimizda</a></li>
+      <li><a href="#dishes">Menyu</a></li>
+      <li><a href="#features">Afzalliklar</a></li>
+      <li><a href="#branches">Filiallar</a></li>
+      <li><a href="#contact">Aloqa</a></li>
+    </ul>
+    <div class="nav-right">
+      <a class="phone" href="tel:+998712002606">+998 71 200 26 06</a>
+      <a class="btn btn-yellow" href="https://t.me/axmad_joja_bot" target="_blank" rel="noopener">Buyurtma berish</a>
+      <button class="burger" id="burger" aria-label="Menyu">☰</button>
+    </div>
+  </div>
+</header>
 
-  <h2>Assortilar</h2>
-  <div class="grid" id="assorti"></div>
-</main>
+<!-- ============ HERO ============ -->
+<section class="hero">
+  <div class="wrap hero-grid">
+    <div>
+      <span class="tag">2000-yildan beri · Oilaviy restoran</span>
+      <h1>Oilaviy retsept bilan <span>oltin jo'ja</span></h1>
+      <p class="lead">Mashhur oilaviy restoranlar tarmog'i. O'zbek, yevropa va turk oshxonalari — 360 dan ortiq taom, har qanday ta'mga mos.</p>
+      <div class="hero-actions">
+        <a class="btn btn-yellow" href="#dishes">Menyuni ko'rish →</a>
+        <a class="btn btn-ghost" href="#branches">Filialni topish</a>
+      </div>
+      <div class="hero-badges">
+        <div>🚚 Toshkent bo'ylab yetkazib berish</div>
+        <div>🕘 Yetkazib berish 09:00–23:00</div>
+        <div>📍 5 ta filial</div>
+      </div>
+    </div>
+    <img class="hero-logo" src="images/logo.svg" alt="Axmad Oltin Jo'ja">
+  </div>
+</section>
+
+<!-- ============ STATS ============ -->
+<div class="stats">
+  <div class="wrap stats-grid">
+    <div><b data-count="2000">2000</b><span>tashkil topgan yil</span></div>
+    <div><b data-count="5">5</b><span>ta filial</span></div>
+    <div><b data-count="360" data-suffix="+">360+</b><span>taom menyuda</span></div>
+    <div><b data-count="800" data-suffix="+">800+</b><span>o'rindiq</span></div>
+  </div>
+</div>
+
+<!-- ============ ABOUT ============ -->
+<section class="about" id="about">
+  <div class="wrap about-grid">
+    <div class="about-img reveal">
+      <img src="images/oltin-juja-300.jpg" alt="Oltin jo'ja">
+      <div class="since"><b>25+</b>yillik tajriba</div>
+    </div>
+    <div class="reveal">
+      <span class="tag">Biz haqimizda</span>
+      <h2>Avloddan avlodga o'tgan oilaviy ta'm</h2>
+      <p>Restoranimiz tarixi 2000-yildan boshlanadi. Maqsadimiz — oilamizning tabaka jo'ja tayyorlash retseptini butun mamlakatga taqdim etish edi. Mehmonlarimizga nafis va unutilmas ta'mni ko'rsatib, ularning ishonchini qozondik.</p>
+      <p>Bugun «AXMAD OLTIN JO'JA» — 800 dan ortiq o'rindiqqa ega katta oilaviy restoranlar tarmog'i. Do'stona va mehmondo'st muhitda milliy hamda yevropa oshxonasi uyg'unlashgan.</p>
+      <ul class="checks">
+        <li>Maxfiy ziravorlar bilan marinadlangan butun jo'ja</li>
+        <li>Har kuni yangi va sifatli mahsulotlar</li>
+        <li>Katta oilalar va tadbirlar uchun keng zallar</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- ============ DISHES ============ -->
+<section class="dishes" id="dishes">
+  <div class="wrap">
+    <div class="section-head">
+      <span class="tag">Menyu</span>
+      <h2>Mehmonlarimiz sevgan taomlar</h2>
+      <p>Mangalda pishirilgan shashliklar, milliy taomlar va butun oila uchun katta assortilar.</p>
+    </div>
+    <div class="tabs" id="tabs">
+      <button class="tab active" data-f="all">Barchasi</button>
+      <button class="tab" data-f="shashlik">Shashliklar</button>
+      <button class="tab" data-f="milliy">Asosiy taomlar</button>
+      <button class="tab" data-f="assorti">Assortilar</button>
+    </div>
+    <div class="dish-grid" id="dishGrid"></div>
+    <div class="center"><a class="btn btn-yellow" href="menyu.html">To'liq menyu →</a></div>
+  </div>
+</section>
+
+<!-- ============ FEATURES ============ -->
+<section id="features">
+  <div class="wrap">
+    <div class="section-head">
+      <span class="tag">Nega aynan biz</span>
+      <h2>Axmad Oltin Jo'ja afzalliklari</h2>
+    </div>
+    <div class="feat-grid">
+      <div class="feat reveal"><div class="ic">🍗</div><h3>Firma jo'jasi</h3><p>2000-yildan beri o'zgarmas oilaviy retsept va maxfiy ziravorlar.</p></div>
+      <div class="feat reveal"><div class="ic">🔥</div><h3>Mangal taomlari</h3><p>Ko'mirda pishirilgan shirali shashliklar va ko'ftalar.</p></div>
+      <div class="feat reveal"><div class="ic">🚚</div><h3>Yetkazib berish</h3><p>Butun Toshkent bo'ylab har kuni 09:00 dan 23:00 gacha.</p></div>
+      <div class="feat reveal"><div class="ic">👨‍👩‍👧‍👦</div><h3>Oilaviy muhit</h3><p>Bolalar va katta oilalar uchun qulay, keng va shinam zallar.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ BRANCHES ============ -->
+<section class="branches" id="branches">
+  <div class="wrap">
+    <div class="section-head">
+      <span class="tag">Filiallar</span>
+      <h2>Sizga yaqin filialni tanlang</h2>
+      <p>Toshkent shahri va tog' bag'ridagi 5 ta filialimizda sizni kutamiz.</p>
+    </div>
+    <div class="br-grid" id="brGrid"></div>
+  </div>
+</section>
+
+<!-- ============ APP CTA ============ -->
+<section style="padding-top:0;background:var(--paper)">
+  <div class="wrap">
+    <div class="cta reveal">
+      <div>
+        <h2>Ilovamizni yuklab oling va bir necha daqiqada buyurtma bering</h2>
+        <p>Butun menyu onlayn: sevimli taomlaringizni tanlang, biz esa issiq holda yetkazib beramiz.</p>
+        <div class="stores">
+          <a class="btn btn-dark" href="https://apps.apple.com/uz/app/axmad-oltin-joja/id6502180767" target="_blank" rel="noopener"> App Store</a>
+          <a class="btn btn-dark" href="https://play.google.com/store/apps/details?id=uz.zoomda.axmad" target="_blank" rel="noopener">▶ Google Play</a>
+          <a class="btn btn-dark" href="https://t.me/axmad_joja_bot" target="_blank" rel="noopener">✈ Telegram bot</a>
+        </div>
+      </div>
+      <img src="images/logo.svg" alt="Axmad Oltin Jo'ja">
+    </div>
+  </div>
+</section>
+
+<!-- ============ FOOTER ============ -->
+<footer id="contact">
+  <div class="wrap foot-grid">
+    <div>
+      <img class="foot-logo" src="images/logo.svg" alt="Axmad Oltin Jo'ja">
+      <p>Axmad Oltin Jo'ja — mashhur oilaviy restoranlar tarmog'i bo'lib, har qanday ta'mga mos xilma-xil menyuga ega.</p>
+      <div class="socials">
+        <a href="https://www.instagram.com/axmad.oltinjoja/" target="_blank" rel="noopener" aria-label="Instagram"><svg viewBox="0 0 24 24"><path d="M12 2.2c3.2 0 3.6 0 4.8.1 1.2.1 1.8.2 2.2.4.6.2 1 .5 1.4.9.4.4.7.8.9 1.4.2.4.4 1.1.4 2.2.1 1.3.1 1.6.1 4.8s0 3.6-.1 4.8c-.1 1.2-.2 1.8-.4 2.2-.2.6-.5 1-.9 1.4-.4.4-.8.7-1.4.9-.4.2-1.1.4-2.2.4-1.3.1-1.6.1-4.8.1s-3.6 0-4.8-.1c-1.2-.1-1.8-.2-2.2-.4-.6-.2-1-.5-1.4-.9-.4-.4-.7-.8-.9-1.4-.2-.4-.4-1.1-.4-2.2C2.2 15.6 2.2 15.2 2.2 12s0-3.6.1-4.8c.1-1.2.2-1.8.4-2.2.2-.6.5-1 .9-1.4.4-.4.8-.7 1.4-.9.4-.2 1.1-.4 2.2-.4C8.4 2.2 8.8 2.2 12 2.2zm0 4.7a5.1 5.1 0 100 10.2 5.1 5.1 0 000-10.2zm0 8.4a3.3 3.3 0 110-6.6 3.3 3.3 0 010 6.6zm5.3-9.8a1.2 1.2 0 100 2.4 1.2 1.2 0 000-2.4z"/></svg></a>
+        <a href="https://t.me/axmad_joja_bot" target="_blank" rel="noopener" aria-label="Telegram"><svg viewBox="0 0 24 24"><path d="M21.9 4.3l-3.2 15.1c-.2 1.1-.9 1.3-1.8.8l-4.9-3.6-2.4 2.3c-.3.3-.5.5-1 .5l.3-5 9.1-8.2c.4-.4-.1-.6-.6-.2L6.2 13l-4.8-1.5c-1-.3-1.1-1 .2-1.5L20.5 2.9c.9-.3 1.6.2 1.4 1.4z"/></svg></a>
+        <a href="https://www.facebook.com/Axmad.joja" target="_blank" rel="noopener" aria-label="Facebook"><svg viewBox="0 0 24 24"><path d="M13.5 21.9v-8.2h2.8l.4-3.2h-3.2V8.4c0-.9.3-1.6 1.6-1.6h1.7V4c-.3 0-1.3-.1-2.5-.1-2.5 0-4.2 1.5-4.2 4.3v2.4H7.3v3.2h2.8v8.2h3.4z"/></svg></a>
+      </div>
+    </div>
+    <div>
+      <h4>Sahifalar</h4>
+      <ul>
+        <li><a href="#about">Biz haqimizda</a></li>
+        <li><a href="menyu.html">Menyu</a></li>
+        <li><a href="#branches">Filiallar</a></li>
+        <li><a href="#features">Afzalliklar</a></li>
+      </ul>
+    </div>
+    <div>
+      <h4>Aloqa</h4>
+      <ul>
+        <li><a href="tel:+998712002606">📞 +998 71 200 26 06</a></li>
+        <li><a href="https://t.me/axmad_joja_bot" target="_blank" rel="noopener">✈ @axmad_joja_bot</a></li>
+        <li><a href="https://www.instagram.com/axmad.oltinjoja/" target="_blank" rel="noopener">📷 @axmad.oltinjoja</a></li>
+      </ul>
+    </div>
+    <div>
+      <h4>Ish vaqti</h4>
+      <ul>
+        <li>Restoranlar: 09:00 – 22:45 (filialga qarab)</li>
+        <li>Yetkazib berish: 09:00 – 23:00</li>
+        <li>Har kuni, dam olishsiz</li>
+      </ul>
+    </div>
+  </div>
+  <div class="wrap copy">© <span id="year">2026</span> Axmad Oltin Jo'ja. Barcha huquqlar himoyalangan.</div>
+</footer>
+
+<a class="fab" href="tel:+998712002606" aria-label="Qo'ng'iroq qilish">📞</a>
 
 <script>
-  const menu = {
-    shashlik: [
-      { name: "Шашлык Крылышки",          price: 20000, img: "shashlik-krylyshki" },
-      { name: "Шашлык Куриный",           price: 20000, img: "shashlik-kuriny" },
-      { name: "Шашлык Молотый",           price: 23000, img: "shashlik-molotiy" },
-      { name: "Шашлык из печени",         price: 22000, img: "shashlik-pechen" },
-      { name: "Шашлык Жаз (Говядина)",    price: 25000, img: "shashlik-zhaz-govyadina" },
-      { name: "Шашлык Жаз (Баранина)",    price: 25000, img: "shashlik-zhaz-baranina" },
-      { name: "Шашлык Рулет (Молотый)",   price: 28000, img: "shashlik-rulet-molotiy" },
-      { name: "Шашлык Рулет (Жаз)",       price: 28000, img: "shashlik-rulet-zhaz" },
-    ],
-    asosiy: [
-      { name: "Олтин Жужа 300гр",         price: 39000,  img: "oltin-juja-300" },
-      { name: "Олтин Жужа Кг",            price: 130000, img: "oltin-juja-kg" },
-      { name: "Манты",                    price: 50000,  img: "manty" },
-      { name: "Плов",                     price: 51000,  img: "plov" },
-      { name: "Бешбармак",                price: 120000, img: "beshbarmak" },
-      { name: "Кофте",                    price: 190000, img: "kofte" },
-    ],
-    assorti: [
-      { name: "Миллий Ассорти",              price: 750000, img: "milliy-assorti" },
-      { name: "Ассорти Европа (на 4 персоны)", price: 920000, img: "assorti-evropa" },
-    ],
-  };
-
+  // ---------- Taomlar ----------
+  const dishes = [
+    { n: "Oltin jo'ja 300 g",            p: 39000,  img: "oltin-juja-300",         c: "milliy" },
+    { n: "Oltin jo'ja 1 kg",             p: 130000, img: "oltin-juja-kg",          c: "milliy" },
+    { n: "Palov",                        p: 51000,  img: "plov",                   c: "milliy" },
+    { n: "Manti",                        p: 50000,  img: "manty",                  c: "milliy" },
+    { n: "Beshbarmoq",                   p: 120000, img: "beshbarmak",             c: "milliy" },
+    { n: "Ko'fta",                       p: 190000, img: "kofte",                  c: "milliy" },
+    { n: "Qanotcha shashlik",            p: 20000,  img: "shashlik-krylyshki",     c: "shashlik" },
+    { n: "Tovuq shashlik",               p: 20000,  img: "shashlik-kuriny",        c: "shashlik" },
+    { n: "Jigar shashlik",               p: 22000,  img: "shashlik-pechen",        c: "shashlik" },
+    { n: "Qiyma shashlik",               p: 23000,  img: "shashlik-molotiy",       c: "shashlik" },
+    { n: "Jaz shashlik (mol go'shti)",   p: 25000,  img: "shashlik-zhaz-govyadina",c: "shashlik" },
+    { n: "Jaz shashlik (qo'y go'shti)",  p: 25000,  img: "shashlik-zhaz-baranina", c: "shashlik" },
+    { n: "Rulet shashlik (qiyma)",       p: 28000,  img: "shashlik-rulet-molotiy", c: "shashlik" },
+    { n: "Rulet shashlik (jaz)",         p: 28000,  img: "shashlik-rulet-zhaz",    c: "shashlik" },
+    { n: "Milliy assorti",               p: 750000, img: "milliy-assorti",         c: "assorti" },
+    { n: "Yevropa assorti (4 kishilik)", p: 920000, img: "assorti-evropa",         c: "assorti" },
+  ];
   const fmt = n => n.toLocaleString("ru-RU").replace(/ /g, " ");
-
-  for (const [section, items] of Object.entries(menu)) {
-    document.getElementById(section).innerHTML = items.map(it => `
-      <div class="card">
-        <img src="images/${it.img}.jpg" alt="${it.name}" loading="lazy">
-        <div class="info">
-          <p class="name">${it.name}</p>
-          <div class="row">
-            <span class="price">${fmt(it.price)} <small>so'm</small></span>
-            <button class="btn">Savatga</button>
-          </div>
-        </div>
+  const grid = document.getElementById("dishGrid");
+  function renderDishes(f) {
+    const list = f === "all" ? dishes.slice(0, 8) : dishes.filter(d => d.c === f);
+    grid.innerHTML = list.map(d => `
+      <div class="dish">
+        <div class="ph"><img src="images/${d.img}.jpg" alt="${d.n}" loading="lazy"></div>
+        <div class="body"><h3>${d.n}</h3><div class="price">${fmt(d.p)} <small>so'm</small></div></div>
       </div>`).join("");
   }
+  renderDishes("all");
+  document.getElementById("tabs").addEventListener("click", e => {
+    const b = e.target.closest(".tab"); if (!b) return;
+    document.querySelectorAll(".tab").forEach(t => t.classList.toggle("active", t === b));
+    renderDishes(b.dataset.f);
+  });
+
+  // ---------- Filiallar ----------
+  const branches = [
+    { n: "Yunusobod", a: "Yangishahar 6-tor ko'chasi, 1-uy, Yunusobod tumani, Toshkent", h: "09:00 – 22:45" },
+    { n: "Sergeli",   a: "Yangi Sergeli ko'chasi, 46-uy, Sergeli tumani, Toshkent",      h: "Du–Sh 09:00 – 22:45 · Yak 09:00 – 23:45" },
+    { n: "Algoritm",  a: "Guliston ko'chasi, 35-uy, Chilonzor tumani, Toshkent",          h: "09:00 – 22:40" },
+    { n: "Chorvoq",   a: "Bo'stonliq tumani, Toshkent viloyati",                          h: "09:00 – 23:00" },
+    { n: "Ahmad Ugam River", a: "Bo'stonliq tumani, Toshkent viloyati (tog' bag'rida, daryo bo'yida)", h: "09:00 – 22:45" },
+  ];
+  document.getElementById("brGrid").innerHTML = branches.map(b => `
+    <div class="br reveal">
+      <h3>${b.n}</h3>
+      <div class="row"><span>📍</span><span>${b.a}</span></div>
+      <div class="row"><span>🕘</span><span>${b.h}</span></div>
+      <div class="row"><span>📞</span><a href="tel:+998712002606">+998 71 200 26 06</a></div>
+      <div class="acts">
+        <a class="btn btn-dark" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent("Axmad Oltin Jo'ja " + b.n + " " + b.a)}">Xaritada ko'rish</a>
+        <a class="btn btn-yellow" href="tel:+998712002606">Stol band qilish</a>
+      </div>
+    </div>`).join("");
+
+  // ---------- Header, burger ----------
+  const header = document.getElementById("top");
+  const onScroll = () => header.classList.toggle("scrolled", scrollY > 40);
+  addEventListener("scroll", onScroll); onScroll();
+  const menu = document.getElementById("menu");
+  document.getElementById("burger").onclick = () => menu.classList.toggle("open");
+  menu.querySelectorAll("a").forEach(a => a.onclick = () => menu.classList.remove("open"));
+
+  // ---------- Animatsiyalar ----------
+  const io = new IntersectionObserver(es => es.forEach(e => {
+    if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); }
+  }), { threshold: .15 });
+  document.querySelectorAll(".reveal").forEach(el => io.observe(el));
+
+  const counters = document.querySelectorAll("[data-count]");
+  const cio = new IntersectionObserver(es => es.forEach(e => {
+    if (!e.isIntersecting) return;
+    const el = e.target, end = +el.dataset.count, suf = el.dataset.suffix || "";
+    const start = end > 1000 ? end - 30 : 0, t0 = performance.now();
+    (function step(t) {
+      const k = Math.min((t - t0) / 1400, 1);
+      el.textContent = Math.round(start + (end - start) * (1 - Math.pow(1 - k, 3))) + (k === 1 ? suf : "");
+      if (k < 1) requestAnimationFrame(step);
+    })(t0);
+    cio.unobserve(el);
+  }), { threshold: .5 });
+  counters.forEach(c => cio.observe(c));
+
+  document.getElementById("year").textContent = new Date().getFullYear();
 </script>
 </body>
 </html>
