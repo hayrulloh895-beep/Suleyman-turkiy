@@ -21,9 +21,10 @@ RETRY_SECONDS = 10
 
 async def wait_for_telegram(bot: Bot) -> bool:
     """Telegram'ga ulanguncha kutadi. Token noto'g'ri bo'lsa False qaytaradi."""
+    logging.info("⏳ Telegram'ga ulanilmoqda...")
     while True:
         try:
-            me = await bot.get_me()
+            me = await bot.get_me(request_timeout=15)
         except TelegramUnauthorizedError:
             logging.error(
                 "❌ BOT_TOKEN noto'g'ri! @BotFather dan tokenni qayta nusxalab, .env fayliga yozing."
@@ -52,6 +53,7 @@ async def main() -> None:
         logging.error("❌ BOT_TOKEN .env faylida ko'rsatilmagan")
         sys.exit(2)
 
+    logging.info("🚀 Bot ishga tushmoqda...")
     await db.init_db()
     bot = Bot(config.bot_token, default=DefaultBotProperties(parse_mode=ParseMode.HTML))
     dp = Dispatcher(storage=MemoryStorage())
