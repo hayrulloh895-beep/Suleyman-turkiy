@@ -46,10 +46,24 @@ if not exist ".venv\installed.ok" (
     echo ok> ".venv\installed.ok"
 )
 
+:run
 echo.
 echo === Bot ishga tushmoqda. Bu oynani YOPMANG - yopilsa bot to'xtaydi ===
 echo.
 ".venv\Scripts\python.exe" -m bot.main
+if "%ERRORLEVEL%"=="2" (
+    echo.
+    echo [XATO] .env faylidagi BOT_TOKEN noto'g'ri yoki yozilmagan.
+    echo Notepad ochiladi: tokenni tuzating, Ctrl+S bosing va start.bat ni qayta bosing.
+    start notepad ".env"
+    pause
+    exit /b
+)
 echo.
-echo Bot to'xtadi.
-pause
+echo ============================================================
+echo  Bot to'xtadi. Yuqoridagi xabarni rasmga oling.
+echo  10 soniyadan keyin bot o'zi qayta ishga tushadi.
+echo  Butunlay to'xtatish uchun shu oynani yoping.
+echo ============================================================
+timeout /t 10 >nul
+goto run
