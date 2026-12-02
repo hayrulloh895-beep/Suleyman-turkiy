@@ -1,4 +1,5 @@
 import os
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -12,14 +13,20 @@ load_dotenv(BASE_DIR / ".env")
 
 
 def _ids(raw: str) -> list[int]:
-    return [int(x) for x in raw.replace(" ", "").split(",") if x]
+    # "ID: 123, 456" kabi yozilsa ham faqat raqamlarni ajratib oladi (guruh ID lari manfiy bo'ladi)
+    return [int(x) for x in re.findall(r"-?\d{5,}", raw or "")]
+
+
+def _one_id(raw: str | None) -> int | None:
+    ids = _ids(raw or "")
+    return ids[0] if ids else None
 
 
 @dataclass
 class Config:
     bot_token: str = os.getenv("BOT_TOKEN", "")
     admin_ids: list[int] = field(default_factory=lambda: _ids(os.getenv("ADMIN_IDS", "")))
-    admin_chat_id: int | None = int(os.getenv("ADMIN_CHAT_ID")) if os.getenv("ADMIN_CHAT_ID") else None
+    admin_chat_id: int | None = _one_id(os.getenv("ADMIN_CHAT_ID"))
     operator_phone: str = os.getenv("OPERATOR_PHONE", "")
     qoldau_base_url: str = os.getenv("QOLDAU_BASE_URL", "https://cgr.qoldau.kz").rstrip("/")
     auto_book: bool = os.getenv("AUTO_BOOK", "0") == "1"
