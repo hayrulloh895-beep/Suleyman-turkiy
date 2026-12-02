@@ -26,6 +26,10 @@ CREATE TABLE IF NOT EXISTS requests (
     status TEXT NOT NULL DEFAULT 'new',
     result TEXT,
     attempts INTEGER NOT NULL DEFAULT 0,
+    price INTEGER NOT NULL DEFAULT 0,
+    paid INTEGER NOT NULL DEFAULT 0,
+    payment_method TEXT,
+    payment_ref TEXT,
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL
 );
@@ -33,8 +37,17 @@ CREATE INDEX IF NOT EXISTS idx_requests_status ON requests(status);
 CREATE INDEX IF NOT EXISTS idx_requests_tg ON requests(tg_id);
 """
 
+MIGRATIONS = {
+    "price": "price INTEGER NOT NULL DEFAULT 0",
+    "paid": "paid INTEGER NOT NULL DEFAULT 0",
+    "payment_method": "payment_method TEXT",
+    "payment_ref": "payment_ref TEXT",
+}
+
 # Ariza holatlari
 STATUS_TEXT = {
+    "unpaid": "💳 To'lov kutilmoqda",
+    "payment_check": "🧾 To'lov tekshirilmoqda",
     "new": "🆕 Yangi",
     "processing": "⏳ Jarayonda",
     "manual": "👨‍💼 Operator ko'rib chiqmoqda",
@@ -51,6 +64,12 @@ def _now() -> str:
 async def init_db() -> None:
     async with aiosqlite.connect(config.db_path) as db:
         await db.executescript(SCHEMA)
+        # Eski bazaga yangi ustunlarni qo'shish (migratsiya)
+        cur = await db.execute("PRAGMA table_info(requests)")
+        cols = {r[1] for r in await cur.fetchall()}
+        for col, ddl in MIGRATIONS.items():
+            if col not in cols:
+                await db.execute(f"ALTER TABLE requests ADD COLUMN {ddl}")
         await db.commit()
 
 
@@ -69,12 +88,12 @@ async def create_request(data: dict) -> int:
     async with aiosqlite.connect(config.db_path) as db:
         cur = await db.execute(
             """INSERT INTO requests (tg_id, checkpoint, direction, vehicle_type, plate, trailer,
-                   driver_name, phone, date, status, created_at, updated_at)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'new', ?, ?)""",
+                   driver_name, phone, date, status, price, created_at, updated_at)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
             (
                 data["tg_id"], data["checkpoint"], data["direction"], data["vehicle_type"],
                 data["plate"], data.get("trailer"), data["driver_name"], data["phone"],
-                data["date"], now, now,
+                data["date"], data.get("status", "new"), data.get("price", 0), now, now,
             ),
         )
         await db.execute("UPDATE users SET phone=? WHERE tg_id=?", (data["phone"], data["tg_id"]))
@@ -123,6 +142,18 @@ async def set_status(req_id: int, status: str, result: str | None = None) -> Non
         await db.commit()
 
 
+async def mark_paid(req_id: int, method: str, ref: str) -> bool:
+    """To'lovni qayd etadi. Faqat to'lanmagan ariza uchun ishlaydi (ikki marta tasdiqlanmasligi uchun)."""
+    async with aiosqlite.connect(config.db_path) as db:
+        cur = await db.execute(
+            """UPDATE requests SET paid=1, payment_method=?, payment_ref=?, status='new', updated_at=?
+               WHERE id=? AND paid=0 AND status IN ('unpaid', 'payment_check')""",
+            (method, ref, _now(), req_id),
+        )
+        await db.commit()
+        return cur.rowcount == 1
+
+
 async def inc_attempts(req_id: int) -> int:
     async with aiosqlite.connect(config.db_path) as db:
         await db.execute("UPDATE requests SET attempts=attempts+1 WHERE id=?", (req_id,))
@@ -143,4 +174,6 @@ async def stats() -> dict:
         by_status = {s: c for s, c in await cur.fetchall()}
         cur = await db.execute("SELECT COUNT(*) FROM users")
         users = (await cur.fetchone())[0]
-    return {"users": users, "by_status": by_status}
+        cur = await db.execute("SELECT COUNT(*), COALESCE(SUM(price), 0) FROM requests WHERE paid=1")
+        paid_count, revenue = await cur.fetchone()
+    return {"users": users, "by_status": by_status, "paid_count": paid_count, "revenue": revenue}

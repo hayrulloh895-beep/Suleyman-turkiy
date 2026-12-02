@@ -6,7 +6,7 @@ Navbat **cgr.qoldau.kz** saytida operator akkaunti orqali olinadi: avtomatik (br
 ## Imkoniyatlar
 
 **Mijoz uchun**
-- 🚗 Navbat olish: punkt → yo'nalish → transport → davlat raqami → tirkama → haydovchi → telefon → sana → tasdiqlash
+- 🚗 Navbat olish: punkt → yo'nalish → transport → davlat raqami → tirkama → haydovchi → telefon → sana → tasdiqlash → 💳 to'lov
 - 📋 Arizalarim: holatini ko'rish, bekor qilish
 - 🎉 Navbat olinganda xabar, talon va skrinshot keladi
 - 📞 Operatorga savol yozish (operator reply qilib javob beradi)
@@ -14,7 +14,8 @@ Navbat **cgr.qoldau.kz** saytida operator akkaunti orqali olinadi: avtomatik (br
 **Admin (operator) uchun**: `/admin` yoki «⚙️ Admin panel»
 - Har bir yangi ariza tugmalar bilan keladi: 🤖 Avto-band qilish / ✅ Navbat olindi / 👨‍💼 Qo'lda olaman / ❌ Rad etish
 - «✅ Navbat olindi» bosilgach talon matni, skrinshoti yoki PDF yuboriladi va u mijozga yetib boradi
-- Kutilayotgan arizalar, statistika, sayt sessiyasini tekshirish, 💰 hamyon balansi (skrinshot)
+- 🧾 Kartaga o'tkazma cheklari «✅ To'lov tushdi / ❌ To'lov topilmadi» tugmalari bilan keladi
+- Kutilayotgan arizalar, statistika (to'langan arizalar va tushum), sayt sessiyasini tekshirish, 💰 hamyon balansi (skrinshot)
 - `/broadcast`: barcha mijozlarga xabar yuborish
 
 ## O'rnatish
@@ -31,6 +32,24 @@ python -m bot.main
 Docker: `docker build -t navbat-bot . && docker run -d --env-file .env -v $(pwd)/data:/app/data navbat-bot`
 
 Bot shu ko'rinishda **darhol ishlaydi**: arizalarni yig'adi, operator saytda navbatni qo'lda oladi va bot orqali mijozga yuboradi.
+
+## 💳 Mijozdan to'lov olish
+
+Narx transport turiga qarab `.env` da belgilanadi (`PRICE_TRUCK`, `PRICE_CAR`, `PRICE_BUS`, so'mda).
+Narx `0` bo'lsa, shu transport uchun to'lov so'ralmaydi. Ariza **to'lovdan keyingina** operatorga yuboriladi.
+
+Ikki usul bor. Biri yoki ikkalasini yoqish mumkin:
+
+| Usul | Qanday ishlaydi | Yoqish |
+|---|---|---|
+| **Click / Payme** | Mijoz Telegram ichida karta bilan to'laydi, bot to'lovni avtomatik tasdiqlaydi | @BotFather → botingiz → *Payments* → Click yoki Payme → olingan tokenni `PAYMENT_PROVIDER_TOKEN` ga yozing |
+| **Kartaga o'tkazma** | Mijoz kartangizga pul o'tkazib, chek skrinshotini yuboradi, operator tugma bilan tasdiqlaydi | `CARD_NUMBER` va `CARD_HOLDER` ni yozing |
+
+- Avval BotFather bergan **test** token bilan sinab ko'ring (test kartalar bilan, haqiqiy pul yechilmaydi).
+- Click/Payme ulanishi uchun ular bilan shartnoma (merchant akkaunt) kerak bo'ladi.
+- To'langan ariza rad etilsa yoki mijoz uni bekor qilsa, bot adminga 💸 «pulni qaytaring» deb xabar beradi.
+  Pulni qaytarish Click/Payme kabineti yoki karta orqali qo'lda qilinadi.
+- Ikki marta to'lov yoki eskirgan summa bloklanadi: Telegram to'lovdan oldin ariza holati va narxi tekshiriladi.
 
 ## Saytda avtomatik navbat olishni yoqish
 
@@ -67,6 +86,7 @@ bot/
   handlers/client.py mijoz menyusi va ariza jarayoni
   handlers/admin.py  admin panel, ariza amallari
   handlers/support.py savollarni operatorga yuborish
+  handlers/payment.py to'lov (Click/Payme, kartaga o'tkazma)
   worker.py          avto-band qilish fon jarayoni
   qoldau/client.py   sayt bilan ishlovchi brauzer robot
   qoldau/login.py    sessiyani saqlash

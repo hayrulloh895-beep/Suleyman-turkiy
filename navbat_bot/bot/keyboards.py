@@ -81,7 +81,28 @@ def confirm_kb() -> InlineKeyboardMarkup:
     return b.as_markup()
 
 
+def payment_kb(req_id: int) -> InlineKeyboardMarkup:
+    b = InlineKeyboardBuilder()
+    if config.payment_provider_token:
+        b.button(text="💳 Click / Payme orqali to'lash", callback_data=f"pay:online:{req_id}")
+    if config.card_number:
+        b.button(text="🏦 Kartaga o'tkazma (chek bilan)", callback_data=f"pay:card:{req_id}")
+    b.button(text="🚫 Arizani bekor qilish", callback_data=f"ucancel:{req_id}")
+    b.adjust(1)
+    return b.as_markup()
+
+
+def payment_check_kb(req_id: int) -> InlineKeyboardMarkup:
+    b = InlineKeyboardBuilder()
+    b.button(text="✅ To'lov tushdi", callback_data=f"paycheck:ok:{req_id}")
+    b.button(text="❌ To'lov topilmadi", callback_data=f"paycheck:no:{req_id}")
+    b.adjust(2)
+    return b.as_markup()
+
+
 def user_request_kb(req_id: int, status: str) -> InlineKeyboardMarkup | None:
+    if status == "unpaid":
+        return payment_kb(req_id)
     if status not in ("new", "manual"):
         return None
     b = InlineKeyboardBuilder()

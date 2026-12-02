@@ -10,7 +10,8 @@ from aiogram.types import CallbackQuery, Message, ReplyKeyboardRemove
 from .. import db, keyboards as kb
 from ..config import CHECKPOINTS, DIRECTIONS, VEHICLE_TYPES, config
 from ..notify import notify_admins_new, notify_admins_text
-from ..texts import HELP, WELCOME, request_card
+from ..texts import HELP, WELCOME, fmt_sum, request_card
+from .payment import ask_payment, payment_required
 
 router = Router(name="client")
 
@@ -84,13 +85,21 @@ async def my_requests(msg: Message):
 async def user_cancel(cb: CallbackQuery, bot: Bot):
     req_id = int(cb.data.split(":")[1])
     r = await db.get_request(req_id)
-    if not r or r["tg_id"] != cb.from_user.id or r["status"] not in ("new", "manual"):
+    if not r or r["tg_id"] != cb.from_user.id or r["status"] not in ("unpaid", "new", "manual"):
         await cb.answer("Bu arizani bekor qilib bo'lmaydi", show_alert=True)
         return
     await db.set_status(req_id, "cancelled")
     await cb.message.edit_text(request_card(await db.get_request(req_id)))
-    await cb.answer("Ariza bekor qilindi")
-    await notify_admins_text(bot, f"🚫 Mijoz №{req_id} arizani bekor qildi.")
+    if r["paid"]:
+        await cb.answer("Ariza bekor qilindi. Pulni qaytarish bo'yicha operator bog'lanadi.", show_alert=True)
+        await notify_admins_text(
+            bot, f"🚫💸 Mijoz to'langan №{req_id} arizani bekor qildi — "
+                 f"<b>{fmt_sum(r['price'])}</b> qaytarilishi kerak ({r['payment_method']}, ref: {r['payment_ref']}).",
+        )
+    else:
+        await cb.answer("Ariza bekor qilindi")
+        if r["status"] != "unpaid":
+            await notify_admins_text(bot, f"🚫 Mijoz №{req_id} arizani bekor qildi.")
 
 
 # ---------- Navbat olish jarayoni ----------
@@ -227,14 +236,23 @@ async def got_confirm(cb: CallbackQuery, state: FSMContext, bot: Bot):
     else:
         data = await state.get_data()
         await state.clear()
-        req_id = await db.create_request({**data, "tg_id": cb.from_user.id})
+        price = config.prices.get(data["vehicle_type"], 0)
+        need_pay = payment_required(price)
+        req_id = await db.create_request({
+            **data, "tg_id": cb.from_user.id, "price": price,
+            "status": "unpaid" if need_pay else "new",
+        })
         await cb.message.edit_text(request_card(await db.get_request(req_id)))
-        await cb.message.answer(
-            f"✅ Arizangiz qabul qilindi! Raqami: <b>№{req_id}</b>\n"
-            "Navbat olinishi bilan sizga xabar beramiz.",
-            reply_markup=menu,
-        )
-        await notify_admins_new(bot, req_id)
+        if need_pay:
+            await cb.message.answer(f"📝 Ariza <b>№{req_id}</b> yaratildi.", reply_markup=menu)
+            await ask_payment(cb.message, req_id)
+        else:
+            await cb.message.answer(
+                f"✅ Arizangiz qabul qilindi! Raqami: <b>№{req_id}</b>\n"
+                "Navbat olinishi bilan sizga xabar beramiz.",
+                reply_markup=menu,
+            )
+            await notify_admins_new(bot, req_id)
     await cb.answer()
 
 

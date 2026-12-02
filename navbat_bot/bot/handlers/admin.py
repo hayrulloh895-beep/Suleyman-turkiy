@@ -10,9 +10,9 @@ from aiogram.types import CallbackQuery, FSInputFile, Message
 from .. import db, keyboards as kb
 from ..config import config
 from ..db import STATUS_TEXT
-from ..notify import notify_user_status
+from ..notify import notify_admins_new, notify_user_status
 from ..qoldau.client import qoldau
-from ..texts import request_card
+from ..texts import fmt_sum, request_card
 from ..worker import process_request
 
 log = logging.getLogger(__name__)
@@ -35,13 +35,14 @@ async def panel(msg: Message):
 
 @router.callback_query(F.data == "panel:pending")
 async def pending(cb: CallbackQuery):
-    items = await db.requests_by_status("new", "manual", "processing")
+    items = await db.requests_by_status("payment_check", "new", "manual", "processing")
     await cb.answer()
     if not items:
         await cb.message.answer("Kutilayotgan arizalar yo'q 👌")
         return
     for r in items:
-        await cb.message.answer(request_card(r, with_user=True), reply_markup=kb.admin_request_kb(r["id"]))
+        markup = kb.payment_check_kb(r["id"]) if r["status"] == "payment_check" else kb.admin_request_kb(r["id"])
+        await cb.message.answer(request_card(r, with_user=True), reply_markup=markup)
 
 
 @router.callback_query(F.data == "panel:stats")
@@ -50,6 +51,7 @@ async def stats(cb: CallbackQuery):
     lines = [f"👥 Foydalanuvchilar: <b>{s['users']}</b>", ""]
     for st, title in STATUS_TEXT.items():
         lines.append(f"{title}: <b>{s['by_status'].get(st, 0)}</b>")
+    lines += ["", f"💰 To'langan arizalar: <b>{s['paid_count']}</b>", f"💵 Jami tushum: <b>{fmt_sum(s['revenue'])}</b>"]
     await cb.message.answer("\n".join(lines))
     await cb.answer()
 
@@ -83,6 +85,9 @@ async def request_action(cb: CallbackQuery, state: FSMContext, bot: Bot):
         return
     if r["status"] in ("done", "rejected", "cancelled"):
         await cb.answer(f"Ariza allaqachon yopilgan: {STATUS_TEXT[r['status']]}", show_alert=True)
+        return
+    if r["status"] in ("unpaid", "payment_check"):
+        await cb.answer("Ariza hali to'lanmagan", show_alert=True)
         return
 
     if action == "auto":
@@ -132,6 +137,48 @@ async def reject_reason(msg: Message, state: FSMContext, bot: Bot):
     await db.set_status(req_id, "rejected", reason)
     await notify_user_status(bot, req_id)
     await msg.answer(f"❌ №{req_id} rad etildi.")
+    r = await db.get_request(req_id)
+    if r["paid"]:
+        await msg.answer(
+            f"💸 Diqqat: mijoz <b>{fmt_sum(r['price'])}</b> to'lagan — pulni qaytaring.\n"
+            f"Usul: {r['payment_method']}, ref: <code>{r['payment_ref']}</code>"
+        )
+
+
+# ---------- Kartaga o'tkazma chekini tasdiqlash ----------
+
+@router.callback_query(F.data.startswith("paycheck:"))
+async def payment_check(cb: CallbackQuery, bot: Bot):
+    _, action, sid = cb.data.split(":")
+    req_id = int(sid)
+    r = await db.get_request(req_id)
+    if not r or r["status"] != "payment_check":
+        await cb.answer("Bu to'lov allaqachon ko'rib chiqilgan", show_alert=True)
+        await cb.message.edit_reply_markup()
+        return
+    who = cb.from_user.full_name
+    if action == "ok":
+        if not await db.mark_paid(req_id, "card", f"tasdiqladi: {who}"):
+            await cb.answer("Holat o'zgargan", show_alert=True)
+            return
+        await cb.message.edit_reply_markup()
+        await cb.message.reply(f"✅ To'lov tasdiqlandi ({who})")
+        await bot.send_message(
+            r["tg_id"], f"✅ To'lovingiz tasdiqlandi! Ariza <b>№{req_id}</b> ishga olindi.\n"
+                        "Navbat olinishi bilan xabar beramiz.",
+        )
+        await notify_admins_new(bot, req_id)
+    else:
+        await db.set_status(req_id, "unpaid")
+        await cb.message.edit_reply_markup()
+        await cb.message.reply(f"❌ To'lov topilmadi ({who})")
+        await bot.send_message(
+            r["tg_id"],
+            f"⚠️ Ariza №{req_id} bo'yicha to'lov topilmadi. Summani va kartani tekshirib, "
+            "qaytadan to'lang yoki «📞 Operator» bilan bog'laning.",
+            reply_markup=kb.payment_kb(req_id),
+        )
+    await cb.answer()
 
 
 # ---------- Ommaviy xabar ----------

@@ -25,6 +25,14 @@ class Config:
     auto_book: bool = os.getenv("AUTO_BOOK", "0") == "1"
     headless: bool = os.getenv("HEADLESS", "1") == "1"
     days_ahead: int = int(os.getenv("DAYS_AHEAD", "7"))
+    payment_provider_token: str = os.getenv("PAYMENT_PROVIDER_TOKEN", "")
+    card_number: str = os.getenv("CARD_NUMBER", "")
+    card_holder: str = os.getenv("CARD_HOLDER", "")
+    prices: dict[str, int] = field(default_factory=lambda: {
+        "truck": int(os.getenv("PRICE_TRUCK", "0")),
+        "car": int(os.getenv("PRICE_CAR", "0")),
+        "bus": int(os.getenv("PRICE_BUS", "0")),
+    })
     db_path: Path = DATA_DIR / "bot.db"
     storage_state: Path = DATA_DIR / "qoldau_session.json"
     scenario_path: Path = BASE_DIR / "qoldau_scenario.json"

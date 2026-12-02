@@ -10,7 +10,7 @@ from aiogram.types import BotCommand
 
 from . import db
 from .config import config
-from .handlers import admin, client, support
+from .handlers import admin, client, payment, support
 from .qoldau.client import qoldau
 from .worker import auto_book_loop
 
@@ -27,8 +27,8 @@ async def main() -> None:
     await db.init_db()
     bot = Bot(config.bot_token, default=DefaultBotProperties(parse_mode=ParseMode.HTML))
     dp = Dispatcher(storage=MemoryStorage())
-    # Tartib muhim: admin → client → support (qolgan matnlar operatorga)
-    dp.include_routers(admin.router, client.router, support.router)
+    # Tartib muhim: admin → payment → client → support (qolgan matnlar operatorga)
+    dp.include_routers(admin.router, payment.router, client.router, support.router)
 
     await bot.set_my_commands([
         BotCommand(command="start", description="Bosh menyu"),

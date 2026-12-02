@@ -14,9 +14,14 @@ HELP = (
     "1️⃣ «🚗 Navbat olish» tugmasini bosing\n"
     "2️⃣ Chegara punkti, yo'nalish, transport va sanani tanlang\n"
     "3️⃣ Davlat raqami va haydovchi ma'lumotlarini kiriting\n"
-    "4️⃣ Arizani tasdiqlang. Navbat olingach, bot sizga xabar beradi ✅\n\n"
+    "4️⃣ Arizani tasdiqlang va xizmat haqini to'lang 💳\n"
+    "5️⃣ Navbat olingach, bot sizga xabar beradi ✅\n\n"
     "Arizangiz holatini «📋 Mening arizalarim» bo'limida ko'rasiz."
 )
+
+
+def fmt_sum(amount: int) -> str:
+    return f"{amount:,}".replace(",", " ") + " so'm"
 
 
 def request_card(r: dict, with_user: bool = False) -> str:
@@ -36,6 +41,9 @@ def request_card(r: dict, with_user: bool = False) -> str:
         f"📞 Telefon: {escape(r['phone'])}",
         f"📅 Sana: <b>{escape(r['date'])}</b>",
     ]
+    if r.get("price"):
+        paid = "✅ to'langan" if r.get("paid") else "❌ to'lanmagan"
+        lines.append(f"💰 Narx: <b>{fmt_sum(r['price'])}</b> ({paid})")
     if r.get("result"):
         lines += ["", f"📝 Natija: {escape(r['result'])}"]
     if with_user:
