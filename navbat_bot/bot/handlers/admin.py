@@ -1,16 +1,20 @@
 import asyncio
+import csv
+import io
 import logging
+from datetime import datetime
 
 from aiogram import Bot, F, Router
 from aiogram.filters import Command
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
-from aiogram.types import CallbackQuery, FSInputFile, Message
+from aiogram.types import BufferedInputFile, CallbackQuery, FSInputFile, Message
 
 from .. import db, keyboards as kb
-from ..config import config
+from ..config import CHECKPOINTS, config
 from ..db import STATUS_TEXT
-from ..notify import notify_admins_new, notify_user_status
+from ..i18n import t
+from ..notify import notify_admins_new, notify_user_status, user_lang
 from ..qoldau.client import qoldau
 from ..texts import fmt_sum, request_card
 from ..worker import process_request
@@ -28,7 +32,7 @@ class AdminFlow(StatesGroup):
 
 
 @router.message(Command("admin"))
-@router.message(F.text == "⚙️ Admin panel")
+@router.message(F.text == kb.ADMIN_PANEL_BTN)
 async def panel(msg: Message):
     await msg.answer("⚙️ <b>Admin panel</b>", reply_markup=kb.admin_panel_kb())
 
@@ -54,6 +58,60 @@ async def stats(cb: CallbackQuery):
     lines += ["", f"💰 To'langan arizalar: <b>{s['paid_count']}</b>", f"💵 Jami tushum: <b>{fmt_sum(s['revenue'])}</b>"]
     await cb.message.answer("\n".join(lines))
     await cb.answer()
+
+
+@router.callback_query(F.data == "panel:payments")
+async def payments(cb: CallbackQuery):
+    await cb.answer()
+    s = await db.revenue_summary()
+    waiting = await db.requests_by_status("payment_check", limit=100)
+    lines = [
+        "💵 <b>To'lovlar va tushum</b>",
+        "",
+        f"📅 Bugun: <b>{fmt_sum(s['today'][1])}</b> ({s['today'][0]} ta)",
+        f"🗓 Shu oy: <b>{fmt_sum(s['month'][1])}</b> ({s['month'][0]} ta)",
+        f"💰 Jami: <b>{fmt_sum(s['total'][1])}</b> ({s['total'][0]} ta)",
+    ]
+    if s["refund"][0]:
+        lines.append(f"💸 Qaytarilishi kerak (rad etilgan/bekor qilingan): <b>{fmt_sum(s['refund'][1])}</b> "
+                     f"({s['refund'][0]} ta)")
+    if waiting:
+        lines.append(f"🧾 Tekshirilishi kutilayotgan cheklar: <b>{len(waiting)}</b> ta → «📥 Kutilayotgan arizalar»")
+
+    last = await db.payments(limit=10)
+    if last:
+        lines += ["", "<b>Oxirgi to'lovlar:</b>"]
+        method_name = {"online": "Click/Payme", "card": "Karta"}
+        for r in last:
+            when = (r.get("paid_at") or r["updated_at"])[:16].replace("T", " ")
+            mark = " 💸" if r["status"] in ("rejected", "cancelled") else ""
+            lines.append(f"№{r['id']} · {when} · {fmt_sum(r['price'])} · "
+                         f"{method_name.get(r['payment_method'], r['payment_method'])}{mark}")
+    else:
+        lines += ["", "Hali to'lovlar yo'q."]
+    await cb.message.answer("\n".join(lines))
+
+    all_paid = await db.payments()
+    if all_paid:
+        await cb.message.answer_document(
+            BufferedInputFile(payments_csv(all_paid), filename=f"tolovlar_{datetime.now():%Y-%m-%d}.csv"),
+            caption="📎 Barcha to'lovlar ro'yxati (Excel'da ochiladi)",
+        )
+
+
+def payments_csv(rows: list[dict]) -> bytes:
+    buf = io.StringIO()
+    w = csv.writer(buf, delimiter=";")
+    w.writerow(["Ariza №", "To'langan vaqt", "Summa (so'm)", "Usul", "To'lov ID / kim tasdiqladi",
+                "Holati", "Haydovchi", "Telefon", "Davlat raqami", "Punkt", "Sana", "Telegram ID"])
+    for r in rows:
+        w.writerow([
+            r["id"], (r.get("paid_at") or r["updated_at"]).replace("T", " "), r["price"],
+            r["payment_method"], r["payment_ref"], STATUS_TEXT.get(r["status"], r["status"]),
+            r["driver_name"], r["phone"], r["plate"], CHECKPOINTS.get(r["checkpoint"], r["checkpoint"]),
+            r["date"], r["tg_id"],
+        ])
+    return buf.getvalue().encode("utf-8-sig")  # Excel kirill/lotinni to'g'ri ko'rsatishi uchun
 
 
 @router.callback_query(F.data == "panel:session")
@@ -163,20 +221,16 @@ async def payment_check(cb: CallbackQuery, bot: Bot):
             return
         await cb.message.edit_reply_markup()
         await cb.message.reply(f"✅ To'lov tasdiqlandi ({who})")
-        await bot.send_message(
-            r["tg_id"], f"✅ To'lovingiz tasdiqlandi! Ariza <b>№{req_id}</b> ishga olindi.\n"
-                        "Navbat olinishi bilan xabar beramiz.",
-        )
+        lang = await user_lang(r["tg_id"])
+        await bot.send_message(r["tg_id"], t(lang, "pay_confirmed", id=req_id))
         await notify_admins_new(bot, req_id)
     else:
         await db.set_status(req_id, "unpaid")
         await cb.message.edit_reply_markup()
         await cb.message.reply(f"❌ To'lov topilmadi ({who})")
+        lang = await user_lang(r["tg_id"])
         await bot.send_message(
-            r["tg_id"],
-            f"⚠️ Ariza №{req_id} bo'yicha to'lov topilmadi. Summani va kartani tekshirib, "
-            "qaytadan to'lang yoki «📞 Operator» bilan bog'laning.",
-            reply_markup=kb.payment_kb(req_id),
+            r["tg_id"], t(lang, "pay_not_received", id=req_id), reply_markup=kb.payment_kb(req_id, lang),
         )
     await cb.answer()
 
@@ -217,7 +271,7 @@ async def reply_to_client(msg: Message):
         await msg.answer("Mijoz ID topilmadi.")
         return
     try:
-        await msg.bot.send_message(uid, "💬 <b>Operator javobi:</b>")
+        await msg.bot.send_message(uid, t(await user_lang(uid), "operator_reply"))
         await msg.copy_to(uid)
         await msg.answer("✅ Javob yuborildi.")
     except Exception as e:  # noqa: BLE001

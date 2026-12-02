@@ -11,6 +11,7 @@ from aiogram.types import BotCommand
 from . import db
 from .config import config
 from .handlers import admin, client, payment, support
+from .middleware import LangMiddleware
 from .qoldau.client import qoldau
 from .worker import auto_book_loop
 
@@ -27,11 +28,12 @@ async def main() -> None:
     await db.init_db()
     bot = Bot(config.bot_token, default=DefaultBotProperties(parse_mode=ParseMode.HTML))
     dp = Dispatcher(storage=MemoryStorage())
+    dp.update.outer_middleware(LangMiddleware())  # har bir xabarga foydalanuvchi tilini qo'shadi
     # Tartib muhim: admin → payment → client → support (qolgan matnlar operatorga)
     dp.include_routers(admin.router, payment.router, client.router, support.router)
 
     await bot.set_my_commands([
-        BotCommand(command="start", description="Bosh menyu"),
+        BotCommand(command="start", description="Menyu / Меню / Мәзір"),
     ])
 
     worker = asyncio.create_task(auto_book_loop(bot))

@@ -5,7 +5,7 @@ Navbat **cgr.qoldau.kz** saytida operator akkaunti orqali olinadi: avtomatik (br
 
 ## Imkoniyatlar
 
-**Mijoz uchun**
+**Mijoz uchun** (3 tilda: 🇺🇿 o'zbekcha, 🇷🇺 ruscha, 🇰🇿 qozoqcha — birinchi kirishda tanlanadi, «🌐 Til» tugmasi bilan o'zgartiriladi)
 - 🚗 Navbat olish: punkt → yo'nalish → transport → davlat raqami → tirkama → haydovchi → telefon → sana → tasdiqlash → 💳 to'lov
 - 📋 Arizalarim: holatini ko'rish, bekor qilish
 - 🎉 Navbat olinganda xabar, talon va skrinshot keladi
@@ -15,7 +15,9 @@ Navbat **cgr.qoldau.kz** saytida operator akkaunti orqali olinadi: avtomatik (br
 - Har bir yangi ariza tugmalar bilan keladi: 🤖 Avto-band qilish / ✅ Navbat olindi / 👨‍💼 Qo'lda olaman / ❌ Rad etish
 - «✅ Navbat olindi» bosilgach talon matni, skrinshoti yoki PDF yuboriladi va u mijozga yetib boradi
 - 🧾 Kartaga o'tkazma cheklari «✅ To'lov tushdi / ❌ To'lov topilmadi» tugmalari bilan keladi
-- Kutilayotgan arizalar, statistika (to'langan arizalar va tushum), sayt sessiyasini tekshirish, 💰 hamyon balansi (skrinshot)
+- 💵 To'lovlar va tushum: bugun / shu oy / jami, qaytarilishi kerak bo'lgan summa, oxirgi to'lovlar
+  va barcha to'lovlar ro'yxati Excel (CSV) faylda
+- Kutilayotgan arizalar, statistika, sayt sessiyasini tekshirish, 💰 hamyon balansi (skrinshot)
 - `/broadcast`: barcha mijozlarga xabar yuborish
 
 ## O'rnatish
@@ -32,6 +34,17 @@ python -m bot.main
 Docker: `docker build -t navbat-bot . && docker run -d --env-file .env -v $(pwd)/data:/app/data navbat-bot`
 
 Bot shu ko'rinishda **darhol ishlaydi**: arizalarni yig'adi, operator saytda navbatni qo'lda oladi va bot orqali mijozga yuboradi.
+
+## ✏️ Nimani qayerdan o'zgartirish mumkin
+
+| Nimani | Qaysi fayl | Izoh |
+|---|---|---|
+| Token, adminlar, narxlar, karta raqami, Click/Payme tokeni, operator telefoni | `.env` | Notepad bilan oching |
+| Bot matnlari (uz/ru/kk) | `bot/i18n.py` | `{name}`, `{id}` kabi qavsli so'zlarga tegmang |
+| Chegara punktlari ro'yxati | `bot/config.py` → `CHECKPOINTS` | |
+| Saytda avto-band qilish qadamlari | `qoldau_scenario.json` | |
+
+Har qanday o'zgarishdan keyin botni qayta ishga tushiring (qora oynani yopib, `start.bat` ni qayta bosing).
 
 ## 💳 Mijozdan to'lov olish
 
@@ -82,6 +95,8 @@ Ikki usul bor. Biri yoki ikkalasini yoqish mumkin:
 bot/
   main.py            ishga tushirish
   config.py          sozlamalar, punktlar ro'yxati
+  i18n.py            barcha matnlar 3 tilda
+  middleware.py      foydalanuvchi tilini aniqlash
   db.py              SQLite (foydalanuvchilar, arizalar)
   handlers/client.py mijoz menyusi va ariza jarayoni
   handlers/admin.py  admin panel, ariza amallari

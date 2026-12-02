@@ -14,7 +14,7 @@ load_dotenv(BASE_DIR / ".env")
 
 def _ids(raw: str) -> list[int]:
     # "ID: 123, 456" kabi yozilsa ham faqat raqamlarni ajratib oladi (guruh ID lari manfiy bo'ladi)
-    return [int(x) for x in re.findall(r"-?\d{5,}", raw or "")]
+    return [int(x) for x in re.findall(r"-?\d+", raw or "")]
 
 
 def _one_id(raw: str | None) -> int | None:
@@ -60,13 +60,6 @@ CHECKPOINTS: dict[str, str] = {
     "tazhen": "Тажен",
 }
 
-VEHICLE_TYPES: dict[str, str] = {
-    "truck": "🚛 Yuk mashinasi",
-    "car": "🚗 Yengil avtomobil",
-    "bus": "🚌 Avtobus",
-}
-
-DIRECTIONS: dict[str, str] = {
-    "in": "⬅️ Qozog'istonga kirish",
-    "out": "➡️ Qozog'istondan chiqish",
-}
+# Transport turlari va yo'nalishlar. Ko'rinadigan nomlari 3 tilda bot/i18n.py faylida (veh_..., dir_...).
+VEHICLE_TYPES: tuple[str, ...] = ("truck", "car", "bus")
+DIRECTIONS: tuple[str, ...] = ("in", "out")

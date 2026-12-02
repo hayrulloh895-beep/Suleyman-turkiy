@@ -10,6 +10,7 @@ CREATE TABLE IF NOT EXISTS users (
     username TEXT,
     full_name TEXT,
     phone TEXT,
+    lang TEXT,
     created_at TEXT
 );
 CREATE TABLE IF NOT EXISTS requests (
@@ -30,6 +31,7 @@ CREATE TABLE IF NOT EXISTS requests (
     paid INTEGER NOT NULL DEFAULT 0,
     payment_method TEXT,
     payment_ref TEXT,
+    paid_at TEXT,
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL
 );
@@ -37,12 +39,21 @@ CREATE INDEX IF NOT EXISTS idx_requests_status ON requests(status);
 CREATE INDEX IF NOT EXISTS idx_requests_tg ON requests(tg_id);
 """
 
+# Eski bazaga qo'shiladigan ustunlar: {jadval: {ustun: ta'rif}}
 MIGRATIONS = {
-    "price": "price INTEGER NOT NULL DEFAULT 0",
-    "paid": "paid INTEGER NOT NULL DEFAULT 0",
-    "payment_method": "payment_method TEXT",
-    "payment_ref": "payment_ref TEXT",
+    "requests": {
+        "price": "price INTEGER NOT NULL DEFAULT 0",
+        "paid": "paid INTEGER NOT NULL DEFAULT 0",
+        "payment_method": "payment_method TEXT",
+        "payment_ref": "payment_ref TEXT",
+        "paid_at": "paid_at TEXT",
+    },
+    "users": {
+        "lang": "lang TEXT",
+    },
 }
+
+_lang_cache: dict[int, str | None] = {}
 
 # Ariza holatlari
 STATUS_TEXT = {
@@ -65,12 +76,36 @@ async def init_db() -> None:
     async with aiosqlite.connect(config.db_path) as db:
         await db.executescript(SCHEMA)
         # Eski bazaga yangi ustunlarni qo'shish (migratsiya)
-        cur = await db.execute("PRAGMA table_info(requests)")
-        cols = {r[1] for r in await cur.fetchall()}
-        for col, ddl in MIGRATIONS.items():
-            if col not in cols:
-                await db.execute(f"ALTER TABLE requests ADD COLUMN {ddl}")
+        for table, columns in MIGRATIONS.items():
+            cur = await db.execute(f"PRAGMA table_info({table})")
+            existing = {r[1] for r in await cur.fetchall()}
+            for col, ddl in columns.items():
+                if col not in existing:
+                    await db.execute(f"ALTER TABLE {table} ADD COLUMN {ddl}")
         await db.commit()
+
+
+async def get_lang(tg_id: int) -> str | None:
+    """Foydalanuvchi tanlagan til (tanlamagan bo'lsa None)."""
+    if tg_id in _lang_cache:
+        return _lang_cache[tg_id]
+    async with aiosqlite.connect(config.db_path) as db:
+        cur = await db.execute("SELECT lang FROM users WHERE tg_id=?", (tg_id,))
+        row = await cur.fetchone()
+    lang = row[0] if row else None
+    _lang_cache[tg_id] = lang
+    return lang
+
+
+async def set_lang(tg_id: int, lang: str) -> None:
+    async with aiosqlite.connect(config.db_path) as db:
+        await db.execute(
+            """INSERT INTO users (tg_id, lang, created_at) VALUES (?, ?, ?)
+               ON CONFLICT(tg_id) DO UPDATE SET lang=excluded.lang""",
+            (tg_id, lang, _now()),
+        )
+        await db.commit()
+    _lang_cache[tg_id] = lang
 
 
 async def upsert_user(tg_id: int, username: str | None, full_name: str) -> None:
@@ -146,9 +181,10 @@ async def mark_paid(req_id: int, method: str, ref: str) -> bool:
     """To'lovni qayd etadi. Faqat to'lanmagan ariza uchun ishlaydi (ikki marta tasdiqlanmasligi uchun)."""
     async with aiosqlite.connect(config.db_path) as db:
         cur = await db.execute(
-            """UPDATE requests SET paid=1, payment_method=?, payment_ref=?, status='new', updated_at=?
+            """UPDATE requests SET paid=1, payment_method=?, payment_ref=?, status='new',
+                   paid_at=?, updated_at=?
                WHERE id=? AND paid=0 AND status IN ('unpaid', 'payment_check')""",
-            (method, ref, _now(), req_id),
+            (method, ref, _now(), _now(), req_id),
         )
         await db.commit()
         return cur.rowcount == 1
@@ -177,3 +213,36 @@ async def stats() -> dict:
         cur = await db.execute("SELECT COUNT(*), COALESCE(SUM(price), 0) FROM requests WHERE paid=1")
         paid_count, revenue = await cur.fetchone()
     return {"users": users, "by_status": by_status, "paid_count": paid_count, "revenue": revenue}
+
+
+async def payments(limit: int | None = None) -> list[dict]:
+    """To'langan arizalar, eng yangisi birinchi."""
+    q = "SELECT * FROM requests WHERE paid=1 ORDER BY COALESCE(paid_at, updated_at) DESC"
+    params: tuple = ()
+    if limit:
+        q += " LIMIT ?"
+        params = (limit,)
+    async with aiosqlite.connect(config.db_path) as db:
+        db.row_factory = aiosqlite.Row
+        cur = await db.execute(q, params)
+        return [dict(r) for r in await cur.fetchall()]
+
+
+async def revenue_summary() -> dict:
+    """Tushum: bugun / shu oy / jami, va qaytarilishi kerak bo'lgan summa."""
+    today = datetime.now().strftime("%Y-%m-%d")
+    month = datetime.now().strftime("%Y-%m")
+    paid_day = "substr(COALESCE(paid_at, updated_at), 1, 10)"
+    async with aiosqlite.connect(config.db_path) as db:
+        async def one(where: str, params: tuple = ()) -> tuple[int, int]:
+            cur = await db.execute(
+                f"SELECT COUNT(*), COALESCE(SUM(price), 0) FROM requests WHERE paid=1 AND {where}", params
+            )
+            return tuple(await cur.fetchone())
+
+        return {
+            "today": await one(f"{paid_day} = ?", (today,)),
+            "month": await one(f"substr({paid_day}, 1, 7) = ?", (month,)),
+            "total": await one("1=1"),
+            "refund": await one("status IN ('rejected', 'cancelled')"),
+        }

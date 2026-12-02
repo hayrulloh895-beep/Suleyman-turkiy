@@ -7,7 +7,8 @@ from aiogram.types import FSInputFile
 
 from . import db
 from .config import config
-from .notify import admin_targets, notify_admins_text, notify_user_status
+from .i18n import t
+from .notify import admin_targets, notify_admins_text, notify_user_status, user_lang
 from .qoldau.client import NotConfigured, SessionExpired, qoldau
 
 log = logging.getLogger(__name__)
@@ -44,7 +45,8 @@ async def process_request(bot: Bot, req_id: int, manual_trigger: bool = False) -
         await notify_user_status(bot, req_id)
         if res.screenshot:
             try:
-                await bot.send_photo(r["tg_id"], FSInputFile(res.screenshot), caption=f"Ariza №{req_id}")
+                lang = await user_lang(r["tg_id"])
+                await bot.send_photo(r["tg_id"], FSInputFile(res.screenshot), caption=t(lang, "photo_caption", id=req_id))
             except Exception:  # noqa: BLE001
                 pass
         await notify_admins_text(bot, f"🤖✅ №{req_id} saytda avtomatik band qilindi.\n{res.message}")
