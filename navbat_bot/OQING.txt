@@ -1,0 +1,76 @@
+=====================================================
+   CHEGARA NAVBAT BOTI - ISHGA TUSHIRISH YO'RIQNOMASI
+=====================================================
+
+KERAK BO'LADI:
+  - Python 3.12 (o'rnatilgan bo'lishi kerak)
+  - @BotFather bergan TOKEN
+  - @userinfobot bergan ID raqamingiz
+
+
+1-QADAM. ".env" FAYLIGA TOKEN VA ID YOZISH
+-----------------------------------------------------
+  1) ".env" fayliga o'ng tugma bosing
+     -> "Открыть с помощью" -> "Блокнот" (Notepad)
+
+  2) Shu ikki qatorni toping:
+        BOT_TOKEN=BU_YERGA_TOKEN_YOZING
+        ADMIN_IDS=BU_YERGA_ID_YOZING
+
+  3) "BU_YERGA..." so'zlarini o'chirib, o'zingiznikini yozing:
+        BOT_TOKEN=7412345678:AAHk3xQabcdef...
+        ADMIN_IDS=6860313008
+
+     DIQQAT:
+       - "=" dan keyin bo'sh joy qoldirmang
+       - ID oldiga "ID:" so'zini yozmang, faqat raqam
+       - ADMIN_CHAT_ID= qatorini BO'SH qoldiring
+
+  4) Ctrl+S bosib saqlang, Notepad'ni yoping.
+
+
+2-QADAM. BOTNI ISHGA TUSHIRISH
+-----------------------------------------------------
+  "start.bat" faylini ikki marta bosing.
+
+  - Ko'k oyna "Windows защитил ваш компьютер" chiqsa:
+    "Подробнее" -> "Выполнить в любом случае"
+  - Birinchi safar 1-3 daqiqa dasturlar o'rnatiladi, kuting.
+  - Shu qator chiqsa - bot ishlayapti:
+        BOT ISHLAYAPTI: @botingiz_nomi
+
+  Qora oynani YOPMANG - yopilsa bot to'xtaydi.
+  Faqat BITTA qora oyna ochiq bo'lsin.
+
+
+3-QADAM. TELEGRAM'DA TEKSHIRISH
+-----------------------------------------------------
+  Botingizni oching -> /start
+  Til tanlash chiqadi (O'zbekcha / Русский / Қазақша).
+  Tilni tanlang -> menyu va "Admin panel" tugmasi chiqadi.
+
+
+TO'LOV OLISHNI YOQISH (keyinroq, xohlasangiz)
+-----------------------------------------------------
+  ".env" faylida:
+        PRICE_TRUCK=100000      (yuk mashinasi narxi, so'm)
+        PRICE_CAR=50000         (yengil avtomobil)
+        PRICE_BUS=80000         (avtobus)
+        CARD_NUMBER=8600 1234 5678 9012
+        CARD_HOLDER=Familiya Ism
+  Saqlang va botni qayta ishga tushiring.
+
+
+O'ZGARTIRISH KIRITISH
+-----------------------------------------------------
+  Token, ID, narx, karta  ->  .env
+  Bot matnlari (3 tilda)  ->  bot\i18n.py
+  Chegara punktlari       ->  bot\config.py
+
+  Har o'zgarishdan keyin: qora oynani yoping,
+  start.bat ni qayta bosing.
+
+
+KEYINGI SAFAR
+-----------------------------------------------------
+  Faqat start.bat ni ikki marta bosasiz. Boshqa hech narsa kerak emas.
