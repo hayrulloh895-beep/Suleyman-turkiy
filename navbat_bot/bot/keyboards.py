@@ -1,142 +1,152 @@
+import calendar
 from datetime import date, timedelta
 
-from aiogram.types import InlineKeyboardMarkup, KeyboardButton, ReplyKeyboardMarkup
+from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup, KeyboardButton, ReplyKeyboardMarkup
 from aiogram.utils.keyboard import InlineKeyboardBuilder
 
-from .config import CHECKPOINTS, DIRECTIONS, VEHICLE_TYPES, config
-from .i18n import LANGS, TEXTS, t
+from .config import CHECKPOINTS, DIRECTIONS, QUICK_DAYS, config
+from .i18n import TEXTS, t
 
-ADMIN_PANEL_BTN = "⚙️ Admin panel"
+ADMIN_PANEL_BTN = "⚙️ Админ-панель"
+NOOP = "noop"
 
 
-# ---------- Mijoz klaviaturalari (tanlangan tilda) ----------
+# ---------- Mijoz klaviaturalari ----------
 
-def main_menu(lang: str, is_admin: bool = False) -> ReplyKeyboardMarkup:
+def main_menu(is_admin: bool = False) -> ReplyKeyboardMarkup:
     rows = [
-        [KeyboardButton(text=t(lang, "btn_book"))],
-        [KeyboardButton(text=t(lang, "btn_my")), KeyboardButton(text=t(lang, "btn_help"))],
-        [KeyboardButton(text=t(lang, "btn_operator")), KeyboardButton(text=t(lang, "btn_lang"))],
+        [KeyboardButton(text=t("btn_book"))],
+        [KeyboardButton(text=t("btn_my")), KeyboardButton(text=t("btn_help"))],
+        [KeyboardButton(text=t("btn_operator"))],
     ]
     if is_admin:
         rows.append([KeyboardButton(text=ADMIN_PANEL_BTN)])
     return ReplyKeyboardMarkup(keyboard=rows, resize_keyboard=True)
 
 
-def lang_kb() -> InlineKeyboardMarkup:
-    b = InlineKeyboardBuilder()
-    for code, title in LANGS.items():
-        b.button(text=title, callback_data=f"lang:{code}")
-    b.adjust(1)
-    return b.as_markup()
-
-
-def cancel_kb(lang: str, skip: bool = False) -> ReplyKeyboardMarkup:
-    rows = [[KeyboardButton(text=t(lang, "btn_skip"))]] if skip else []
-    rows.append([KeyboardButton(text=t(lang, "btn_cancel"))])
+def cancel_kb(no_trailer: bool = False) -> ReplyKeyboardMarkup:
+    rows = [[KeyboardButton(text=t("btn_no_trailer"))]] if no_trailer else []
+    rows.append([KeyboardButton(text=t("btn_cancel"))])
     return ReplyKeyboardMarkup(keyboard=rows, resize_keyboard=True)
 
 
-def phone_kb(lang: str) -> ReplyKeyboardMarkup:
-    return ReplyKeyboardMarkup(
-        keyboard=[
-            [KeyboardButton(text=t(lang, "btn_send_phone"), request_contact=True)],
-            [KeyboardButton(text=t(lang, "btn_cancel"))],
-        ],
-        resize_keyboard=True,
-    )
+def directions_kb() -> InlineKeyboardMarkup:
+    b = InlineKeyboardBuilder()
+    for key in DIRECTIONS:
+        b.button(text=t(f"dir_{key}"), callback_data=f"dir:{key}")
+    b.adjust(1)
+    return b.as_markup()
 
 
 def checkpoints_kb() -> InlineKeyboardMarkup:
     b = InlineKeyboardBuilder()
     for key, title in CHECKPOINTS.items():
-        b.button(text=title, callback_data=f"cp:{key}")
-    b.adjust(2)
-    return b.as_markup()
-
-
-def directions_kb(lang: str) -> InlineKeyboardMarkup:
-    b = InlineKeyboardBuilder()
-    for key in DIRECTIONS:
-        b.button(text=t(lang, f"dir_{key}"), callback_data=f"dir:{key}")
+        b.button(text=f"🛂 {title}", callback_data=f"cp:{key}")
     b.adjust(1)
     return b.as_markup()
 
 
-def vehicles_kb(lang: str) -> InlineKeyboardMarkup:
-    b = InlineKeyboardBuilder()
-    for key in VEHICLE_TYPES:
-        b.button(text=t(lang, f"veh_{key}"), callback_data=f"veh:{key}")
-    b.adjust(1)
-    return b.as_markup()
-
-
-def dates_kb(lang: str) -> InlineKeyboardMarkup:
-    weekdays = TEXTS["weekdays"].get(lang) or TEXTS["weekdays"]["uz"]
-    b = InlineKeyboardBuilder()
+def date_range() -> tuple[date, date]:
     today = date.today()
-    for i in range(config.days_ahead):
-        d = today + timedelta(days=i)
-        b.button(text=f"{d:%d.%m} ({weekdays[d.weekday()]})", callback_data=f"date:{d.isoformat()}")
-    b.adjust(3)
+    return today + timedelta(days=config.min_days_ahead), today + timedelta(days=config.max_days_ahead)
+
+
+def _short(d: date) -> str:
+    return f"{d:%d.%m} ({TEXTS['weekdays'][d.weekday()]})"
+
+
+def quick_dates_kb() -> InlineKeyboardMarkup:
+    lo, hi = date_range()
+    b = InlineKeyboardBuilder()
+    for n in QUICK_DAYS:
+        d = date.today() + timedelta(days=n)
+        if lo <= d <= hi:
+            label = TEXTS.get(f"quick_{n}") or t("quick_n", n=n)
+            b.button(text=f"{label} — {_short(d)}", callback_data=f"date:{d.isoformat()}")
+    b.button(text=t("btn_calendar"), callback_data=f"cal:{lo:%Y-%m}")
+    b.adjust(1)
     return b.as_markup()
 
 
-def confirm_kb(lang: str) -> InlineKeyboardMarkup:
+def calendar_kb(year: int, month: int) -> InlineKeyboardMarkup:
+    """Oylik kalendar. Ruxsat etilgan oraliqdagi kunlargina bosiladi."""
+    lo, hi = date_range()
+    noop = lambda text: InlineKeyboardButton(text=text, callback_data=NOOP)  # noqa: E731
+    rows = [[noop(f"{TEXTS['months'][month - 1]} {year}")], [noop(wd) for wd in TEXTS["weekdays"]]]
+    for week in calendar.Calendar(firstweekday=0).monthdatescalendar(year, month):
+        row = []
+        for d in week:
+            if d.month != month:
+                row.append(noop(" "))
+            elif lo <= d <= hi:
+                row.append(InlineKeyboardButton(text=str(d.day), callback_data=f"date:{d.isoformat()}"))
+            else:
+                row.append(noop("·"))
+        rows.append(row)
+    first = date(year, month, 1)
+    prev_last = first - timedelta(days=1)
+    next_first = date(year + (month == 12), month % 12 + 1, 1)
+    nav = [
+        InlineKeyboardButton(text="◀️", callback_data=f"cal:{prev_last:%Y-%m}") if prev_last >= lo else noop(" "),
+        InlineKeyboardButton(text="▶️", callback_data=f"cal:{next_first:%Y-%m}") if next_first <= hi else noop(" "),
+    ]
+    rows.append(nav)
+    rows.append([InlineKeyboardButton(text=t("btn_quick"), callback_data="quick")])
+    return InlineKeyboardMarkup(inline_keyboard=rows)
+
+
+def confirm_kb() -> InlineKeyboardMarkup:
     b = InlineKeyboardBuilder()
-    b.button(text=t(lang, "btn_confirm"), callback_data="confirm:yes")
-    b.button(text=t(lang, "btn_restart"), callback_data="confirm:restart")
-    b.button(text=t(lang, "btn_cancel"), callback_data="confirm:no")
+    b.button(text=t("btn_confirm"), callback_data="confirm:yes")
+    b.button(text=t("btn_restart"), callback_data="confirm:restart")
+    b.button(text=t("btn_cancel"), callback_data="confirm:no")
     b.adjust(1, 2)
     return b.as_markup()
 
 
-def payment_kb(req_id: int, lang: str) -> InlineKeyboardMarkup:
+def payment_kb(req_id: int) -> InlineKeyboardMarkup:
     b = InlineKeyboardBuilder()
-    if config.payment_provider_token:
-        b.button(text=t(lang, "btn_pay_online"), callback_data=f"pay:online:{req_id}")
-    if config.card_number:
-        b.button(text=t(lang, "btn_pay_card"), callback_data=f"pay:card:{req_id}")
-    b.button(text=t(lang, "btn_cancel_request"), callback_data=f"ucancel:{req_id}")
-    b.adjust(1)
+    b.button(text=t("btn_cancel_request"), callback_data=f"ucancel:{req_id}")
     return b.as_markup()
 
 
-def user_request_kb(req_id: int, status: str, lang: str) -> InlineKeyboardMarkup | None:
+def user_request_kb(req_id: int, status: str) -> InlineKeyboardMarkup | None:
+    b = InlineKeyboardBuilder()
     if status == "unpaid":
-        return payment_kb(req_id, lang)
-    if status not in ("new", "manual"):
-        return None
-    b = InlineKeyboardBuilder()
-    b.button(text=t(lang, "btn_cancel_request"), callback_data=f"ucancel:{req_id}")
-    return b.as_markup()
+        b.button(text=t("btn_pay"), callback_data=f"pay:{req_id}")
+    if status in ("unpaid", "new", "manual"):
+        b.button(text=t("btn_cancel_request"), callback_data=f"ucancel:{req_id}")
+        b.adjust(1)
+        return b.as_markup()
+    return None
 
 
-# ---------- Admin klaviaturalari (o'zbekcha) ----------
+# ---------- Admin klaviaturalari ----------
 
 def payment_check_kb(req_id: int) -> InlineKeyboardMarkup:
     b = InlineKeyboardBuilder()
-    b.button(text="✅ To'lov tushdi", callback_data=f"paycheck:ok:{req_id}")
-    b.button(text="❌ To'lov topilmadi", callback_data=f"paycheck:no:{req_id}")
+    b.button(text="✅ Оплата поступила", callback_data=f"paycheck:ok:{req_id}")
+    b.button(text="❌ Оплаты нет", callback_data=f"paycheck:no:{req_id}")
     b.adjust(2)
     return b.as_markup()
 
 
 def admin_request_kb(req_id: int) -> InlineKeyboardMarkup:
     b = InlineKeyboardBuilder()
-    b.button(text="🤖 Saytda avto-band qilish", callback_data=f"adm:auto:{req_id}")
-    b.button(text="✅ Navbat olindi", callback_data=f"adm:done:{req_id}")
-    b.button(text="👨‍💼 Qo'lda olaman", callback_data=f"adm:manual:{req_id}")
-    b.button(text="❌ Rad etish", callback_data=f"adm:reject:{req_id}")
+    b.button(text="🤖 Забронировать на сайте автоматически", callback_data=f"adm:auto:{req_id}")
+    b.button(text="✅ Очередь получена", callback_data=f"adm:done:{req_id}")
+    b.button(text="👨‍💼 Беру в работу", callback_data=f"adm:manual:{req_id}")
+    b.button(text="❌ Отклонить", callback_data=f"adm:reject:{req_id}")
     b.adjust(1, 2, 1)
     return b.as_markup()
 
 
 def admin_panel_kb() -> InlineKeyboardMarkup:
     b = InlineKeyboardBuilder()
-    b.button(text="📥 Kutilayotgan arizalar", callback_data="panel:pending")
-    b.button(text="💵 To'lovlar va tushum", callback_data="panel:payments")
-    b.button(text="📊 Statistika", callback_data="panel:stats")
-    b.button(text="🔐 Sayt sessiyasini tekshirish", callback_data="panel:session")
-    b.button(text="💰 Saytdagi hamyon balansi", callback_data="panel:balance")
+    b.button(text="📥 Заявки в ожидании", callback_data="panel:pending")
+    b.button(text="📊 Статистика по месяцам", callback_data="panel:stats")
+    b.button(text="💵 Платежи и доход", callback_data="panel:payments")
+    b.button(text="🔐 Проверить вход на сайт", callback_data="panel:session")
+    b.button(text="💰 Баланс кошелька на сайте", callback_data="panel:balance")
     b.adjust(1)
     return b.as_markup()

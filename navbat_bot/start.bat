@@ -1,7 +1,7 @@
 @echo off
 chcp 65001 >nul
 cd /d "%~dp0"
-title Chegara navbat boti
+title Очередь на границе - bot
 
 if not exist ".env" (
     echo.

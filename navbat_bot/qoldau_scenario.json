@@ -23,7 +23,6 @@
       {"action": "fill", "selector": "input[name='plate']", "value": "{plate}"},
       {"action": "fill", "selector": "input[name='trailer']", "value": "{trailer}", "only_if": "trailer"},
       {"action": "fill", "selector": "input[name='driver']", "value": "{driver_name}"},
-      {"action": "type", "selector": "input[name='phone']", "value": "{phone_digits}"},
       {"action": "fill", "selector": "input[name='date']", "value": "{date}"},
       {"action": "click", "selector": "text=Найти слоты"},
       {"action": "wait", "ms": 1500},
@@ -51,5 +50,5 @@
     "only_if": "har qanday qadamga qo'shiladi: o'zgaruvchi bo'sh bo'lsa qadam o'tkaziladi"
   },
 
-  "_ozgaruvchilar": ["id", "plate", "trailer", "driver_name", "phone", "phone_digits", "date (dd.mm.yyyy)", "date_iso (yyyy-mm-dd)", "day", "checkpoint", "checkpoint_name", "direction (in/out)", "direction_ru", "vehicle_type", "vehicle_ru"]
+  "_ozgaruvchilar": ["id", "plate (tyagach raqami)", "trailer (pritsep raqami, bo'sh bo'lishi mumkin)", "driver_name (F.I.O.)", "date (dd.mm.yyyy)", "date_iso (yyyy-mm-dd)", "day", "checkpoint (khorgos/dulata/alashankou)", "checkpoint_name (saytdagi nom: Нур Жолы / Кольжат / Достык)", "checkpoint_title (Хоргос / Дулата / Алашанькоу)", "direction (in/out)", "direction_ru (Въезд/Выезд)", "vehicle_ru (Грузовой)"]
 }

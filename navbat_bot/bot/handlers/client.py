@@ -1,34 +1,33 @@
 import re
-from datetime import date
+from datetime import date, timedelta
 
 from aiogram import Bot, F, Router
-from aiogram.filters import CommandStart
+from aiogram.filters import Command, CommandStart
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
-from aiogram.types import CallbackQuery, Message, ReplyKeyboardRemove
+from aiogram.types import CallbackQuery, Message
 
 from .. import db, keyboards as kb
-from ..config import CHECKPOINTS, config
-from ..i18n import LANGS, t, variants
+from ..config import CHECKPOINTS, DIRECTIONS, config
+from ..i18n import t
 from ..notify import notify_admins_new, notify_admins_text
-from ..texts import fmt_sum, request_card
-from .payment import ask_payment, payment_required
+from ..texts import fmt_date, fmt_sum, request_card
+from .payment import payment_required, show_payment
 
 router = Router(name="client")
 
-# Kirill harflarini lotinga (raqamlarda ko'p ishlatiladiganlari)
+# Kirill harflarini lotinga (davlat raqamlarida ko'p ishlatiladiganlari)
 CYR2LAT = str.maketrans("АВЕКМНОРСТУХ", "ABEKMHOPCTYX")
 PLATE_RE = re.compile(r"^[A-Z0-9]{5,12}$")
+DATE_RE = re.compile(r"^\s*(\d{1,2})[./\-\s](\d{1,2})(?:[./\-\s](\d{2,4}))?\s*$")
 
 
 class Booking(StatesGroup):
-    checkpoint = State()
-    direction = State()
-    vehicle = State()
-    plate = State()
+    name = State()
+    truck = State()
     trailer = State()
-    driver = State()
-    phone = State()
+    direction = State()
+    checkpoint = State()
     date = State()
     confirm = State()
 
@@ -37,8 +36,8 @@ def is_admin(uid: int) -> bool:
     return uid in config.admin_ids
 
 
-def menu(lang: str, uid: int):
-    return kb.main_menu(lang, is_admin(uid))
+def menu(uid: int):
+    return kb.main_menu(is_admin(uid))
 
 
 def normalize_plate(text: str) -> str | None:
@@ -46,243 +45,273 @@ def normalize_plate(text: str) -> str | None:
     return p if PLATE_RE.match(p) else None
 
 
-# ---------- Start va til ----------
+def parse_date(text: str) -> date | None:
+    """'25.12', '25.12.2026', '25/12/26' kabi yozuvlarni tushunadi."""
+    m = DATE_RE.match(text or "")
+    if not m:
+        return None
+    day, month, year = int(m[1]), int(m[2]), m[3]
+    today = date.today()
+    if year:
+        year = int(year) + (2000 if len(year) == 2 else 0)
+    else:
+        year = today.year
+    try:
+        d = date(year, month, day)
+    except ValueError:
+        return None
+    if not m[3] and d < today:  # yil yozilmagan va sana o'tib ketgan bo'lsa — keyingi yil
+        try:
+            d = date(year + 1, month, day)
+        except ValueError:
+            return None
+    return d
+
+
+def date_bounds_text() -> dict:
+    lo, hi = kb.date_range()
+    example = min(hi, max(lo, date.today() + timedelta(days=20)))
+    return {"min": f"{lo:%d.%m.%Y}", "max": f"{hi:%d.%m.%Y}", "example": f"{example:%d.%m.%Y}"}
+
+
+# ---------- Start va menyu ----------
 
 @router.message(CommandStart())
-async def start(msg: Message, state: FSMContext, lang: str):
+async def start(msg: Message, state: FSMContext):
     await state.clear()
     await db.upsert_user(msg.from_user.id, msg.from_user.username, msg.from_user.full_name)
-    if await db.get_lang(msg.from_user.id) is None:
-        # Birinchi kirish — avval til tanlanadi
-        await msg.answer(t(lang, "lang_pick"), reply_markup=kb.lang_kb())
-        return
     await msg.answer(
-        t(lang, "welcome", name=msg.from_user.first_name or ""),
-        reply_markup=menu(lang, msg.from_user.id),
+        t("welcome", name=msg.from_user.first_name or "", checkpoints=" • ".join(CHECKPOINTS.values())),
+        reply_markup=menu(msg.from_user.id),
     )
 
 
-@router.message(F.text.in_(variants("btn_lang")))
-async def change_lang(msg: Message, lang: str):
-    await msg.answer(t(lang, "lang_pick"), reply_markup=kb.lang_kb())
-
-
-@router.callback_query(F.data.startswith("lang:"))
-async def lang_chosen(cb: CallbackQuery, state: FSMContext):
-    lang = cb.data.split(":", 1)[1]
-    if lang not in LANGS:
-        await cb.answer()
-        return
+@router.message(F.text == t("btn_cancel"))
+async def cancel(msg: Message, state: FSMContext):
     await state.clear()
-    await db.upsert_user(cb.from_user.id, cb.from_user.username, cb.from_user.full_name)
-    await db.set_lang(cb.from_user.id, lang)
-    await cb.message.edit_text(t(lang, "lang_set"))
-    await cb.message.answer(
-        t(lang, "welcome", name=cb.from_user.first_name or ""),
-        reply_markup=menu(lang, cb.from_user.id),
-    )
-    await cb.answer()
+    await msg.answer(t("cancelled"), reply_markup=menu(msg.from_user.id))
 
 
-# ---------- Menyu bo'limlari ----------
-
-@router.message(F.text.in_(variants("btn_cancel")))
-async def cancel(msg: Message, state: FSMContext, lang: str):
-    await state.clear()
-    await msg.answer(t(lang, "cancelled"), reply_markup=menu(lang, msg.from_user.id))
+@router.message(Command("help"))
+@router.message(F.text == t("btn_help"))
+async def help_(msg: Message):
+    await msg.answer(t("help"))
 
 
-@router.message(F.text.in_(variants("btn_help")))
-async def help_(msg: Message, lang: str):
-    await msg.answer(t(lang, "help"))
-
-
-@router.message(F.text.in_(variants("btn_operator")))
-async def operator(msg: Message, lang: str):
-    text = t(lang, "operator_info")
+@router.message(F.text == t("btn_operator"))
+async def operator(msg: Message):
+    text = t("operator_info")
     if config.operator_phone:
-        text += t(lang, "operator_phone", phone=config.operator_phone)
-    text += t(lang, "operator_write")
+        text += t("operator_phone", phone=config.operator_phone)
+    text += t("operator_write")
     await msg.answer(text)
 
 
-@router.message(F.text.in_(variants("btn_my")))
-async def my_requests(msg: Message, lang: str):
+@router.message(F.text == t("btn_my"))
+async def my_requests(msg: Message):
     items = await db.user_requests(msg.from_user.id)
     if not items:
-        await msg.answer(t(lang, "no_requests"))
+        await msg.answer(t("no_requests"))
         return
     for r in items:
-        await msg.answer(request_card(r, lang), reply_markup=kb.user_request_kb(r["id"], r["status"], lang))
+        await msg.answer(request_card(r), reply_markup=kb.user_request_kb(r["id"], r["status"]))
 
 
 @router.callback_query(F.data.startswith("ucancel:"))
-async def user_cancel(cb: CallbackQuery, bot: Bot, lang: str):
+async def user_cancel(cb: CallbackQuery, state: FSMContext, bot: Bot):
     req_id = int(cb.data.split(":")[1])
     r = await db.get_request(req_id)
     if not r or r["tg_id"] != cb.from_user.id or r["status"] not in ("unpaid", "new", "manual"):
-        await cb.answer(t(lang, "cannot_cancel"), show_alert=True)
+        await cb.answer(t("cannot_cancel"), show_alert=True)
         return
     await db.set_status(req_id, "cancelled")
-    await cb.message.edit_text(request_card(await db.get_request(req_id), lang))
+    await state.clear()
+    await cb.message.edit_text(request_card(await db.get_request(req_id)))
+    await cb.message.answer(t("request_cancelled"), reply_markup=menu(cb.from_user.id))
     if r["paid"]:
-        await cb.answer(t(lang, "cancelled_refund"), show_alert=True)
+        await cb.answer(t("cancelled_refund"), show_alert=True)
         await notify_admins_text(
-            bot, f"🚫💸 Mijoz to'langan №{req_id} arizani bekor qildi — "
-                 f"<b>{fmt_sum(r['price'])}</b> qaytarilishi kerak ({r['payment_method']}, ref: {r['payment_ref']}).",
+            bot, f"🚫💸 Клиент отменил ОПЛАЧЕННУЮ заявку №{req_id} — нужно вернуть "
+                 f"<b>{fmt_sum(r['price'])}</b> ({r['payment_ref']}).",
         )
     else:
-        await cb.answer(t(lang, "request_cancelled"))
+        await cb.answer()
         if r["status"] != "unpaid":
-            await notify_admins_text(bot, f"🚫 Mijoz №{req_id} arizani bekor qildi.")
+            await notify_admins_text(bot, f"🚫 Клиент отменил заявку №{req_id}.")
 
 
-# ---------- Navbat olish jarayoni ----------
+# ---------- Navbat olish: 1) ФИО  2) tyagach  3) pritsep  4) yo'nalish  5) punkt  6) sana ----------
 
-@router.message(F.text.in_(variants("btn_book")))
-async def book_start(msg: Message, state: FSMContext, lang: str):
+@router.message(F.text == t("btn_book"))
+async def book_start(msg: Message, state: FSMContext):
     await state.clear()
     await db.upsert_user(msg.from_user.id, msg.from_user.username, msg.from_user.full_name)
-    await msg.answer(t(lang, "book_started"), reply_markup=kb.cancel_kb(lang))
-    await msg.answer(t(lang, "ask_checkpoint"), reply_markup=kb.checkpoints_kb())
-    await state.set_state(Booking.checkpoint)
+    await msg.answer(t("book_started"), reply_markup=kb.cancel_kb())
+    await msg.answer(t("ask_name"))
+    await state.set_state(Booking.name)
 
 
-@router.callback_query(Booking.checkpoint, F.data.startswith("cp:"))
-async def got_checkpoint(cb: CallbackQuery, state: FSMContext, lang: str):
-    key = cb.data.split(":", 1)[1]
-    if key not in CHECKPOINTS:
-        await cb.answer(t(lang, "stale_button"), show_alert=True)
+@router.message(Booking.name, F.text)
+async def got_name(msg: Message, state: FSMContext):
+    name = " ".join(msg.text.split())
+    if len(name) < 5 or len(name.split()) < 2 or any(ch.isdigit() for ch in name) or len(name) > 80:
+        await msg.answer(t("bad_name"))
         return
-    await state.update_data(checkpoint=key)
-    await cb.message.edit_text(f"{t(lang, 'card_checkpoint')}: <b>{CHECKPOINTS[key]}</b>")
-    await cb.message.answer(t(lang, "ask_direction"), reply_markup=kb.directions_kb(lang))
-    await state.set_state(Booking.direction)
-    await cb.answer()
+    await state.update_data(driver_name=name)
+    await msg.answer(t("ask_truck"))
+    await state.set_state(Booking.truck)
 
 
-@router.callback_query(Booking.direction, F.data.startswith("dir:"))
-async def got_direction(cb: CallbackQuery, state: FSMContext, lang: str):
-    key = cb.data.split(":", 1)[1]
-    await state.update_data(direction=key)
-    await cb.message.edit_text(f"{t(lang, 'card_direction')}: <b>{t(lang, 'dir_' + key)}</b>")
-    await cb.message.answer(t(lang, "ask_vehicle"), reply_markup=kb.vehicles_kb(lang))
-    await state.set_state(Booking.vehicle)
-    await cb.answer()
-
-
-@router.callback_query(Booking.vehicle, F.data.startswith("veh:"))
-async def got_vehicle(cb: CallbackQuery, state: FSMContext, lang: str):
-    key = cb.data.split(":", 1)[1]
-    await state.update_data(vehicle_type=key)
-    await cb.message.edit_text(f"{t(lang, 'card_vehicle')}: <b>{t(lang, 'veh_' + key)}</b>")
-    await cb.message.answer(t(lang, "ask_plate"), reply_markup=kb.cancel_kb(lang))
-    await state.set_state(Booking.plate)
-    await cb.answer()
-
-
-@router.message(Booking.plate, F.text)
-async def got_plate(msg: Message, state: FSMContext, lang: str):
+@router.message(Booking.truck, F.text)
+async def got_truck(msg: Message, state: FSMContext):
     plate = normalize_plate(msg.text)
     if not plate:
-        await msg.answer(t(lang, "bad_plate"))
+        await msg.answer(t("bad_plate"))
         return
     await state.update_data(plate=plate)
-    data = await state.get_data()
-    if data["vehicle_type"] == "truck":
-        await msg.answer(t(lang, "ask_trailer"), reply_markup=kb.cancel_kb(lang, skip=True))
-        await state.set_state(Booking.trailer)
-    else:
-        await state.update_data(trailer=None)
-        await ask_driver(msg, state, lang)
+    await msg.answer(t("ask_trailer"), reply_markup=kb.cancel_kb(no_trailer=True))
+    await state.set_state(Booking.trailer)
 
 
 @router.message(Booking.trailer, F.text)
-async def got_trailer(msg: Message, state: FSMContext, lang: str):
-    if msg.text in variants("btn_skip"):
-        await state.update_data(trailer=None)
+async def got_trailer(msg: Message, state: FSMContext):
+    if msg.text == t("btn_no_trailer"):
+        trailer = None
     else:
         trailer = normalize_plate(msg.text)
         if not trailer:
-            await msg.answer(t(lang, "bad_trailer"))
+            await msg.answer(t("bad_plate"))
             return
-        await state.update_data(trailer=trailer)
-    await ask_driver(msg, state, lang)
+    await state.update_data(trailer=trailer)
+    await msg.answer("👍", reply_markup=kb.cancel_kb())
+    await msg.answer(t("ask_direction"), reply_markup=kb.directions_kb())
+    await state.set_state(Booking.direction)
 
 
-async def ask_driver(msg: Message, state: FSMContext, lang: str):
-    await msg.answer(t(lang, "ask_driver"), reply_markup=kb.cancel_kb(lang))
-    await state.set_state(Booking.driver)
-
-
-@router.message(Booking.driver, F.text)
-async def got_driver(msg: Message, state: FSMContext, lang: str):
-    name = " ".join(msg.text.split())
-    if len(name) < 5 or len(name.split()) < 2 or any(ch.isdigit() for ch in name):
-        await msg.answer(t(lang, "bad_driver"))
+@router.callback_query(Booking.direction, F.data.startswith("dir:"))
+async def got_direction(cb: CallbackQuery, state: FSMContext):
+    key = cb.data.split(":", 1)[1]
+    if key not in DIRECTIONS:
+        await cb.answer()
         return
-    await state.update_data(driver_name=name)
-    await msg.answer(t(lang, "ask_phone"), reply_markup=kb.phone_kb(lang))
-    await state.set_state(Booking.phone)
-
-
-@router.message(Booking.phone, F.contact | F.text)
-async def got_phone(msg: Message, state: FSMContext, lang: str):
-    raw = msg.contact.phone_number if msg.contact else msg.text
-    digits = re.sub(r"\D", "", raw or "")
-    if not 9 <= len(digits) <= 15:
-        await msg.answer(t(lang, "bad_phone"))
-        return
-    await state.update_data(phone="+" + digits)
-    await msg.answer(t(lang, "almost_done"), reply_markup=ReplyKeyboardRemove())
-    await msg.answer(t(lang, "ask_date"), reply_markup=kb.dates_kb(lang))
-    await state.set_state(Booking.date)
-
-
-@router.callback_query(Booking.date, F.data.startswith("date:"))
-async def got_date(cb: CallbackQuery, state: FSMContext, lang: str):
-    d = date.fromisoformat(cb.data.split(":", 1)[1])
-    await state.update_data(date=d.strftime("%d.%m.%Y"))
-    await cb.message.edit_text(f"{t(lang, 'card_date')}: <b>{d:%d.%m.%Y}</b>")
-    data = await state.get_data()
-    preview = request_card({**data, "id": "—", "status": "new", "tg_id": cb.from_user.id}, lang)
-    await cb.message.answer(preview + "\n\n" + t(lang, "confirm_q"), reply_markup=kb.confirm_kb(lang))
-    await state.set_state(Booking.confirm)
+    await state.update_data(direction=key)
+    await cb.message.edit_text(f"{t('card_direction')}: <b>{t('dir_' + key)}</b>")
+    await cb.message.answer(t("ask_checkpoint"), reply_markup=kb.checkpoints_kb())
+    await state.set_state(Booking.checkpoint)
     await cb.answer()
 
 
+@router.callback_query(Booking.checkpoint, F.data.startswith("cp:"))
+async def got_checkpoint(cb: CallbackQuery, state: FSMContext):
+    key = cb.data.split(":", 1)[1]
+    if key not in CHECKPOINTS:
+        await cb.answer(t("stale_button"), show_alert=True)
+        return
+    await state.update_data(checkpoint=key)
+    await cb.message.edit_text(f"{t('card_checkpoint')}: <b>{CHECKPOINTS[key]}</b>")
+    await cb.message.answer(t("ask_date", **date_bounds_text()), reply_markup=kb.quick_dates_kb())
+    await state.set_state(Booking.date)
+    await cb.answer()
+
+
+@router.callback_query(Booking.date, F.data.startswith("cal:"))
+async def show_calendar(cb: CallbackQuery):
+    year, month = map(int, cb.data.split(":", 1)[1].split("-"))
+    await cb.message.edit_text(t("ask_date_calendar", **date_bounds_text()), reply_markup=kb.calendar_kb(year, month))
+    await cb.answer()
+
+
+@router.callback_query(Booking.date, F.data == "quick")
+async def back_to_quick(cb: CallbackQuery):
+    await cb.message.edit_text(t("ask_date", **date_bounds_text()), reply_markup=kb.quick_dates_kb())
+    await cb.answer()
+
+
+async def _set_date(message: Message, state: FSMContext, d: date, uid: int) -> None:
+    await state.update_data(date=d.strftime("%d.%m.%Y"))
+    data = await state.get_data()
+    preview = request_card({**data, "id": "—", "status": "new", "tg_id": uid,
+                            "price": config.price if payment_required(config.price) else 0})
+    await message.answer(preview + "\n\n" + t("confirm_q"), reply_markup=kb.confirm_kb())
+    await state.set_state(Booking.confirm)
+
+
+@router.callback_query(Booking.date, F.data.startswith("date:"))
+async def got_date(cb: CallbackQuery, state: FSMContext):
+    d = date.fromisoformat(cb.data.split(":", 1)[1])
+    lo, hi = kb.date_range()
+    if not lo <= d <= hi:
+        await cb.answer(t("stale_button"), show_alert=True)
+        return
+    await cb.message.edit_text(f"{t('card_date')}: <b>{fmt_date(d)}</b>")
+    await _set_date(cb.message, state, d, cb.from_user.id)
+    await cb.answer()
+
+
+@router.message(Booking.date, F.text)
+async def got_date_text(msg: Message, state: FSMContext):
+    d = parse_date(msg.text)
+    lo, hi = kb.date_range()
+    if not d or not lo <= d <= hi:
+        await msg.answer(t("bad_date", **date_bounds_text()))
+        return
+    await msg.answer(f"{t('card_date')}: <b>{fmt_date(d)}</b>")
+    await _set_date(msg, state, d, msg.from_user.id)
+
+
 @router.callback_query(Booking.confirm, F.data.startswith("confirm:"))
-async def got_confirm(cb: CallbackQuery, state: FSMContext, bot: Bot, lang: str):
+async def got_confirm(cb: CallbackQuery, state: FSMContext, bot: Bot):
     action = cb.data.split(":", 1)[1]
-    main = menu(lang, cb.from_user.id)
     if action == "no":
         await state.clear()
         await cb.message.edit_reply_markup()
-        await cb.message.answer(t(lang, "request_cancelled"), reply_markup=main)
+        await cb.message.answer(t("request_cancelled"), reply_markup=menu(cb.from_user.id))
     elif action == "restart":
         await state.clear()
         await cb.message.edit_reply_markup()
-        await cb.message.answer(t(lang, "ask_checkpoint"), reply_markup=kb.checkpoints_kb())
-        await state.set_state(Booking.checkpoint)
+        await cb.message.answer(t("ask_name"), reply_markup=kb.cancel_kb())
+        await state.set_state(Booking.name)
     else:
         data = await state.get_data()
         await state.clear()
-        price = config.prices.get(data["vehicle_type"], 0)
-        need_pay = payment_required(price)
+        need_pay = payment_required(config.price)
         req_id = await db.create_request({
-            **data, "tg_id": cb.from_user.id, "price": price,
-            "status": "unpaid" if need_pay else "new",
+            **data, "tg_id": cb.from_user.id, "vehicle_type": "truck", "phone": "",
+            "price": config.price if need_pay else 0, "status": "unpaid" if need_pay else "new",
         })
-        await cb.message.edit_text(request_card(await db.get_request(req_id), lang))
+        await cb.message.edit_text(request_card(await db.get_request(req_id)))
         if need_pay:
-            await cb.message.answer(t(lang, "request_created", id=req_id), reply_markup=main)
-            await ask_payment(cb.message, req_id, lang)
+            # Oxirgi bosqich — karta va to'lov
+            await show_payment(cb.message, state, req_id)
         else:
-            await cb.message.answer(t(lang, "request_accepted", id=req_id), reply_markup=main)
+            await cb.message.answer(t("request_accepted", id=req_id), reply_markup=menu(cb.from_user.id))
             await notify_admins_new(bot, req_id)
     await cb.answer()
 
 
-@router.callback_query(F.data.regexp(r"^(cp|dir|veh|date|confirm):"))
-async def stale_button(cb: CallbackQuery, lang: str):
-    await cb.answer(t(lang, "stale_button"), show_alert=True)
+@router.callback_query(F.data == kb.NOOP)
+async def noop(cb: CallbackQuery):
+    await cb.answer()
+
+
+@router.callback_query(F.data.regexp(r"^(cp|dir|date|cal|quick|confirm)"))
+async def stale_button(cb: CallbackQuery):
+    await cb.answer(t("stale_button"), show_alert=True)
+
+
+@router.message(Booking.date)
+@router.message(Booking.direction)
+@router.message(Booking.checkpoint)
+@router.message(Booking.confirm)
+async def use_buttons(msg: Message, state: FSMContext):
+    # Tugma kutilayotganda boshqa narsa yozilsa — savolni qayta ko'rsatamiz
+    current = await state.get_state()
+    if current == Booking.direction.state:
+        await msg.answer(t("ask_direction"), reply_markup=kb.directions_kb())
+    elif current == Booking.checkpoint.state:
+        await msg.answer(t("ask_checkpoint"), reply_markup=kb.checkpoints_kb())
+    elif current == Booking.confirm.state:
+        await msg.answer(t("confirm_q"), reply_markup=kb.confirm_kb())
+    else:
+        await msg.answer(t("bad_date", **date_bounds_text()))
+

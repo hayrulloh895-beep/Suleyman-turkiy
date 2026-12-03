@@ -8,7 +8,7 @@ from aiogram.types import FSInputFile
 from . import db
 from .config import config
 from .i18n import t
-from .notify import admin_targets, notify_admins_text, notify_user_status, user_lang
+from .notify import admin_targets, notify_admins_text, notify_user_status
 from .qoldau.client import NotConfigured, SessionExpired, qoldau
 
 log = logging.getLogger(__name__)
@@ -30,13 +30,13 @@ async def process_request(bot: Bot, req_id: int, manual_trigger: bool = False) -
     except NotConfigured as e:
         await db.set_status(req_id, "manual")
         if manual_trigger:
-            await notify_admins_text(bot, f"⚠️ №{req_id}: {e}\nAriza qo'lda bajarish uchun qoldirildi.")
+            await notify_admins_text(bot, f"⚠️ №{req_id}: {e}\nЗаявка оставлена для ручного оформления.")
         return
     except SessionExpired as e:
         await db.set_status(req_id, prev_status)
         if manual_trigger or not _session_alert_sent:
             _session_alert_sent = True
-            await notify_admins_text(bot, f"🔐 {e}\nAvto-band qilish to'xtatildi, arizalar navbatda turibdi.")
+            await notify_admins_text(bot, f"🔐 {e}\nАвтобронирование остановлено, заявки ждут в очереди.")
         return
 
     _session_alert_sent = False
@@ -45,11 +45,10 @@ async def process_request(bot: Bot, req_id: int, manual_trigger: bool = False) -
         await notify_user_status(bot, req_id)
         if res.screenshot:
             try:
-                lang = await user_lang(r["tg_id"])
-                await bot.send_photo(r["tg_id"], FSInputFile(res.screenshot), caption=t(lang, "photo_caption", id=req_id))
+                await bot.send_photo(r["tg_id"], FSInputFile(res.screenshot), caption=t("photo_caption", id=req_id))
             except Exception:  # noqa: BLE001
                 pass
-        await notify_admins_text(bot, f"🤖✅ №{req_id} saytda avtomatik band qilindi.\n{res.message}")
+        await notify_admins_text(bot, f"🤖✅ №{req_id} автоматически забронирована на сайте.\n{res.message}")
         return
 
     # Muvaffaqiyatsiz
@@ -57,7 +56,7 @@ async def process_request(bot: Bot, req_id: int, manual_trigger: bool = False) -
     await db.set_status(req_id, "manual" if final else "new")
     if final:
         await notify_user_status(bot, req_id)
-        caption = f"🤖❌ №{req_id} avtomatik band qilinmadi ({attempts}-urinish).\n{res.message}\nQo'lda bajaring."
+        caption = f"🤖❌ №{req_id}: автобронирование не удалось (попытка {attempts}).\n{res.message}\nОформите вручную."
         for chat in admin_targets():
             try:
                 if res.screenshot:

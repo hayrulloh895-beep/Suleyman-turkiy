@@ -10,12 +10,12 @@ from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 
-from ..config import CHECKPOINTS, config
+from ..config import CHECKPOINT_SITE_NAMES, CHECKPOINTS, config
 
 log = logging.getLogger(__name__)
 
 DIRECTION_RU = {"in": "Въезд", "out": "Выезд"}
-VEHICLE_RU = {"truck": "Грузовой", "car": "Легковой", "bus": "Автобус"}
+VEHICLE_RU = {"truck": "Грузовой"}
 
 
 class NotConfigured(Exception):
@@ -40,17 +40,19 @@ def request_vars(r: dict) -> dict[str, str]:
         "plate": r["plate"],
         "trailer": r.get("trailer") or "",
         "driver_name": r["driver_name"],
-        "phone": r["phone"],
-        "phone_digits": r["phone"].lstrip("+"),
+        "phone": r.get("phone") or "",
+        "phone_digits": (r.get("phone") or "").lstrip("+"),
         "date": r["date"],
         "date_iso": d.isoformat(),
         "day": str(d.day),
         "checkpoint": r["checkpoint"],
-        "checkpoint_name": CHECKPOINTS.get(r["checkpoint"], r["checkpoint"]),
+        # Saytdagi nom (Нур Жолы / Кольжат / Достык) va botdagi nom (Хоргос / Дулата / Алашанькоу)
+        "checkpoint_name": CHECKPOINT_SITE_NAMES.get(r["checkpoint"], r["checkpoint"]),
+        "checkpoint_title": CHECKPOINTS.get(r["checkpoint"], r["checkpoint"]),
         "direction": r["direction"],
         "direction_ru": DIRECTION_RU.get(r["direction"], r["direction"]),
-        "vehicle_type": r["vehicle_type"],
-        "vehicle_ru": VEHICLE_RU.get(r["vehicle_type"], r["vehicle_type"]),
+        "vehicle_type": r.get("vehicle_type") or "truck",
+        "vehicle_ru": VEHICLE_RU.get(r.get("vehicle_type") or "truck", "Грузовой"),
     }
 
 

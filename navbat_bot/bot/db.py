@@ -3,6 +3,7 @@ from datetime import datetime
 import aiosqlite
 
 from .config import config
+from .i18n import TEXTS
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS users (
@@ -53,19 +54,9 @@ MIGRATIONS = {
     },
 }
 
-_lang_cache: dict[int, str | None] = {}
-
-# Ariza holatlari
-STATUS_TEXT = {
-    "unpaid": "💳 To'lov kutilmoqda",
-    "payment_check": "🧾 To'lov tekshirilmoqda",
-    "new": "🆕 Yangi",
-    "processing": "⏳ Jarayonda",
-    "manual": "👨‍💼 Operator ko'rib chiqmoqda",
-    "done": "✅ Navbat olindi",
-    "rejected": "❌ Rad etildi",
-    "cancelled": "🚫 Bekor qilindi",
-}
+# Ariza holatlari (ruscha nomlari i18n.py da: st_...)
+STATUSES = ("unpaid", "payment_check", "new", "processing", "manual", "done", "rejected", "cancelled")
+STATUS_TEXT = {st: TEXTS[f"st_{st}"] for st in STATUSES}
 
 
 def _now() -> str:
@@ -83,29 +74,6 @@ async def init_db() -> None:
                 if col not in existing:
                     await db.execute(f"ALTER TABLE {table} ADD COLUMN {ddl}")
         await db.commit()
-
-
-async def get_lang(tg_id: int) -> str | None:
-    """Foydalanuvchi tanlagan til (tanlamagan bo'lsa None)."""
-    if tg_id in _lang_cache:
-        return _lang_cache[tg_id]
-    async with aiosqlite.connect(config.db_path) as db:
-        cur = await db.execute("SELECT lang FROM users WHERE tg_id=?", (tg_id,))
-        row = await cur.fetchone()
-    lang = row[0] if row else None
-    _lang_cache[tg_id] = lang
-    return lang
-
-
-async def set_lang(tg_id: int, lang: str) -> None:
-    async with aiosqlite.connect(config.db_path) as db:
-        await db.execute(
-            """INSERT INTO users (tg_id, lang, created_at) VALUES (?, ?, ?)
-               ON CONFLICT(tg_id) DO UPDATE SET lang=excluded.lang""",
-            (tg_id, lang, _now()),
-        )
-        await db.commit()
-    _lang_cache[tg_id] = lang
 
 
 async def upsert_user(tg_id: int, username: str | None, full_name: str) -> None:
@@ -126,12 +94,11 @@ async def create_request(data: dict) -> int:
                    driver_name, phone, date, status, price, created_at, updated_at)
                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
             (
-                data["tg_id"], data["checkpoint"], data["direction"], data["vehicle_type"],
-                data["plate"], data.get("trailer"), data["driver_name"], data["phone"],
+                data["tg_id"], data["checkpoint"], data["direction"], data.get("vehicle_type", "truck"),
+                data["plate"], data.get("trailer"), data["driver_name"], data.get("phone", ""),
                 data["date"], data.get("status", "new"), data.get("price", 0), now, now,
             ),
         )
-        await db.execute("UPDATE users SET phone=? WHERE tg_id=?", (data["phone"], data["tg_id"]))
         await db.commit()
         return cur.lastrowid
 
@@ -246,3 +213,66 @@ async def revenue_summary() -> dict:
             "total": await one("1=1"),
             "refund": await one("status IN ('rejected', 'cancelled')"),
         }
+
+
+PAID_AT = "COALESCE(paid_at, updated_at)"
+
+
+async def monthly_stats(months: int = 12) -> list[dict]:
+    """Oylar bo'yicha statistika (eng yangi oy birinchi).
+
+    requests — yaratilgan arizalar, clients — ariza bergan noyob mijozlar,
+    done — navbat olingan, paid/income — shu oyda tasdiqlangan to'lovlar,
+    refund — rad etilgan/bekor qilingan, lekin to'langan (qaytarilishi kerak),
+    new_users — botga birinchi marta kirganlar.
+    """
+    out: dict[str, dict] = {}
+
+    def row(m: str) -> dict:
+        return out.setdefault(m, {"month": m, "requests": 0, "clients": 0, "done": 0, "paid": 0,
+                                  "income": 0, "refund": 0, "new_users": 0})
+
+    async with aiosqlite.connect(config.db_path) as db:
+        cur = await db.execute(
+            """SELECT substr(created_at, 1, 7) m, COUNT(*), COUNT(DISTINCT tg_id),
+                      SUM(status = 'done')
+               FROM requests GROUP BY m"""
+        )
+        for m, n, clients, done in await cur.fetchall():
+            row(m).update(requests=n, clients=clients, done=done or 0)
+        cur = await db.execute(
+            f"""SELECT substr({PAID_AT}, 1, 7) m, COUNT(*), COALESCE(SUM(price), 0),
+                       COALESCE(SUM(CASE WHEN status IN ('rejected', 'cancelled') THEN price END), 0)
+                FROM requests WHERE paid = 1 GROUP BY m"""
+        )
+        for m, n, income, refund in await cur.fetchall():
+            row(m).update(paid=n, income=income, refund=refund)
+        cur = await db.execute(
+            "SELECT substr(created_at, 1, 7) m, COUNT(*) FROM users WHERE created_at IS NOT NULL GROUP BY m"
+        )
+        for m, n in await cur.fetchall():
+            row(m)["new_users"] = n
+    row(datetime.now().strftime("%Y-%m"))  # joriy oy doim ko'rinsin
+    return sorted((v for k, v in out.items() if k), key=lambda x: x["month"], reverse=True)[:months]
+
+
+async def day_summary(day: str) -> dict:
+    """Bir kunlik qisqa hisobot (day = 'YYYY-MM-DD')."""
+    async with aiosqlite.connect(config.db_path) as db:
+        cur = await db.execute(
+            "SELECT COUNT(*), COUNT(DISTINCT tg_id) FROM requests WHERE substr(created_at, 1, 10) = ?", (day,)
+        )
+        requests, clients = await cur.fetchone()
+        cur = await db.execute(
+            f"SELECT COUNT(*), COALESCE(SUM(price), 0) FROM requests WHERE paid = 1 AND substr({PAID_AT}, 1, 10) = ?",
+            (day,),
+        )
+        paid, income = await cur.fetchone()
+        cur = await db.execute(
+            "SELECT COUNT(*) FROM requests WHERE status = 'done' AND substr(updated_at, 1, 10) = ?", (day,)
+        )
+        done = (await cur.fetchone())[0]
+        cur = await db.execute("SELECT COUNT(*) FROM users WHERE substr(created_at, 1, 10) = ?", (day,))
+        new_users = (await cur.fetchone())[0]
+    return {"day": day, "requests": requests, "clients": clients, "paid": paid, "income": income,
+            "done": done, "new_users": new_users}

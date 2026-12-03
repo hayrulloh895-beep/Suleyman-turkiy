@@ -1,32 +1,34 @@
 =====================================================
-   CHEGARA NAVBAT BOTI - ISHGA TUSHIRISH YO'RIQNOMASI
+   «ОЧЕРЕДЬ НА ГРАНИЦЕ» BOTI - ISHGA TUSHIRISH
 =====================================================
 
 KERAK BO'LADI:
   - Python 3.12 (o'rnatilgan bo'lishi kerak)
   - @BotFather bergan TOKEN
   - @userinfobot bergan ID raqamingiz
+  - Pul tushadigan karta raqami (Kaspi va h.k.)
 
 
-1-QADAM. ".env" FAYLIGA TOKEN VA ID YOZISH
+1-QADAM. ".env" FAYLINI TO'LDIRISH
 -----------------------------------------------------
   1) ".env" fayliga o'ng tugma bosing
      -> "Открыть с помощью" -> "Блокнот" (Notepad)
 
-  2) Shu ikki qatorni toping:
-        BOT_TOKEN=BU_YERGA_TOKEN_YOZING
-        ADMIN_IDS=BU_YERGA_ID_YOZING
-
-  3) "BU_YERGA..." so'zlarini o'chirib, o'zingiznikini yozing:
+  2) Shu qatorlarni to'ldiring:
         BOT_TOKEN=7412345678:AAHk3xQabcdef...
         ADMIN_IDS=6860313008
+        PRICE=15000                     (xizmat narxi, tengeda)
+        CARD_NUMBER=4400 1234 5678 9012 (karta raqami)
+        CARD_HOLDER=Иван И.             (karta egasi)
+        CARD_BANK=Kaspi Bank
 
      DIQQAT:
        - "=" dan keyin bo'sh joy qoldirmang
        - ID oldiga "ID:" so'zini yozmang, faqat raqam
        - ADMIN_CHAT_ID= qatorini BO'SH qoldiring
+       - PRICE=0 yoki CARD_NUMBER bo'sh bo'lsa - to'lov so'ralmaydi
 
-  4) Ctrl+S bosib saqlang, Notepad'ni yoping.
+  3) Ctrl+S bosib saqlang, Notepad'ni yoping.
 
 
 2-QADAM. BOTNI ISHGA TUSHIRISH
@@ -39,6 +41,7 @@ KERAK BO'LADI:
   - Shu qator chiqsa - bot ishlayapti:
         BOT ISHLAYAPTI: @botingiz_nomi
 
+  Bot nomi ("Очередь на границе") va tavsifi Telegram'da O'ZI o'rnatiladi.
   Qora oynani YOPMANG - yopilsa bot to'xtaydi.
   Faqat BITTA qora oyna ochiq bo'lsin.
 
@@ -46,26 +49,50 @@ KERAK BO'LADI:
 3-QADAM. TELEGRAM'DA TEKSHIRISH
 -----------------------------------------------------
   Botingizni oching -> /start
-  Til tanlash chiqadi (O'zbekcha / Русский / Қазақша).
-  Tilni tanlang -> menyu va "Admin panel" tugmasi chiqadi.
+  Hammasi rus tilida. Siz (admin) uchun "⚙️ Админ-панель" tugmasi chiqadi:
+    📊 Статистика по месяцам  - oylik mijozlar, arizalar, kirim
+    💵 Платежи и доход        - to'lovlar + Excel fayl
+  Buyruqlar: /stats - statistika, /report - bugungi hisobot
+  Har kuni soat 9:00 da kechagi kun hisoboti o'zi keladi (REPORT_HOUR=9).
 
 
-TO'LOV OLISHNI YOQISH (keyinroq, xohlasangiz)
+4-QADAM. BOT RASMINI QO'YISH (bir marta)
 -----------------------------------------------------
-  ".env" faylida:
-        PRICE_TRUCK=100000      (yuk mashinasi narxi, so'm)
-        PRICE_CAR=50000         (yengil avtomobil)
-        PRICE_BUS=80000         (avtobus)
-        CARD_NUMBER=8600 1234 5678 9012
-        CARD_HOLDER=Familiya Ism
-  Saqlang va botni qayta ishga tushiring.
+  Telegram'da @BotFather -> /mybots -> botingiz -> Edit Bot
+    -> Edit Botpic             -> assets\avatar.png ni yuboring
+    -> Edit Description Picture -> assets\tanishtiruv.png ni yuboring
+
+
+BOT O'CHMASDAN ISHLASHI UCHUN
+-----------------------------------------------------
+  A) O'z kompyuteringizda:
+     - "avtostart.bat" ni bir marta bosing: kompyuter yoqilganda
+       bot o'zi ishga tushadi. (O'chirish: avtostart_ochirish.bat)
+     - Kompyuter uxlab qolmasin:
+       Параметры -> Система -> Питание -> Спящий режим: Никогда
+     - Bot xato bilan to'xtasa, 10 soniyada o'zi qayta yonadi.
+     Kamchiligi: kompyuter o'chsa yoki internet uzilsa - bot ham to'xtaydi.
+
+  B) Server (VPS, oyiga ~3-5$) - ENG ISHONCHLI, 24/7:
+     1) Ubuntu 22.04/24.04 server oling (Hetzner, PS.kz, Timeweb ...)
+     2) Bot papkasini serverga ko'chiring (.env bilan birga), masalan:
+          scp -r navbat_bot root@SERVER_IP:/opt/
+     3) Serverga kiring va o'rnating:
+          ssh root@SERVER_IP
+          cd /opt/navbat_bot
+          sudo bash deploy/install.sh
+     Tayyor: bot server qayta yoqilsa ham o'zi ishlayveradi.
+     Loglar:   sudo journalctl -u navbat-bot -f
+     .env o'zgarsa:  sudo systemctl restart navbat-bot
+     DIQQAT: bitta token bilan bot faqat BITTA joyda ishlasin
+     (serverda yoqsangiz, kompyuterdagini o'chiring).
 
 
 O'ZGARTIRISH KIRITISH
 -----------------------------------------------------
-  Token, ID, narx, karta  ->  .env
-  Bot matnlari (3 tilda)  ->  bot\i18n.py
-  Chegara punktlari       ->  bot\config.py
+  Token, ID, narx, karta, sana oralig'i  ->  .env
+  Bot matnlari (rus tilida)              ->  bot\i18n.py
+  Chegara punktlari                      ->  bot\config.py
 
   Har o'zgarishdan keyin: qora oynani yoping,
   start.bat ni qayta bosing.

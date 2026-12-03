@@ -1,5 +1,6 @@
 import asyncio
 import logging
+import os
 import sys
 
 from aiogram import Bot, Dispatcher
@@ -12,7 +13,7 @@ from aiogram.types import BotCommand
 from . import db
 from .config import config
 from .handlers import admin, client, payment, support
-from .middleware import LangMiddleware
+from .i18n import t
 from .qoldau.client import qoldau
 from .worker import auto_book_loop
 
@@ -40,7 +41,40 @@ async def wait_for_telegram(bot: Bot) -> bool:
         logging.info("✅ BOT ISHLAYAPTI: @%s — Telegram'da shu botni oching va /start bosing", me.username)
         if not config.admin_ids:
             logging.warning("⚠️ ADMIN_IDS .env faylida yozilmagan — admin panel hech kimga ko'rinmaydi")
+        if os.getenv("PRICE_TRUCK") and not os.getenv("PRICE"):
+            logging.warning("⚠️ .env eski: PRICE_TRUCK o'rniga endi PRICE=... (tengeda) yozing")
+        if config.price and not config.card_number:
+            logging.warning("⚠️ PRICE yozilgan, lekin CARD_NUMBER yo'q — arizalar to'lovsiz qabul qilinadi")
         return True
+
+
+async def setup_profile(bot: Bot) -> None:
+    """Bot nomi, tavsifi va buyruqlar menyusini ruschaga o'rnatadi (faqat o'zgargan bo'lsa)."""
+    steps = [
+        ("nomi", lambda: bot.get_my_name(), "name", config.bot_name,
+         lambda v: bot.set_my_name(name=v)),
+        ("qisqa tavsifi", lambda: bot.get_my_short_description(), "short_description",
+         t("bot_short_description"), lambda v: bot.set_my_short_description(short_description=v)),
+        ("tavsifi", lambda: bot.get_my_description(), "description", t("bot_description"),
+         lambda v: bot.set_my_description(description=v)),
+    ]
+    for title, get, attr, want, set_ in steps:
+        if not want:
+            continue
+        try:
+            if getattr(await get(), attr) != want:
+                await set_(want)
+                logging.info("✏️ Bot %s o'rnatildi: %s", title, want[:60])
+        except Exception as e:  # noqa: BLE001
+            # Internet uzilsa yoki Telegram cheklasa ham bot to'xtamasin
+            logging.warning("Bot %s o'rnatilmadi: %s", title, e)
+    try:
+        await bot.set_my_commands([
+            BotCommand(command="start", description="Главное меню"),
+            BotCommand(command="help", description="Помощь"),
+        ])
+    except Exception as e:  # noqa: BLE001
+        logging.warning("Buyruqlar menyusini o'rnatib bo'lmadi (internet?): %s", e)
 
 
 async def main() -> None:
@@ -57,7 +91,6 @@ async def main() -> None:
     await db.init_db()
     bot = Bot(config.bot_token, default=DefaultBotProperties(parse_mode=ParseMode.HTML))
     dp = Dispatcher(storage=MemoryStorage())
-    dp.update.outer_middleware(LangMiddleware())  # har bir xabarga foydalanuvchi tilini qo'shadi
     # Tartib muhim: admin → payment → client → support (qolgan matnlar operatorga)
     dp.include_routers(admin.router, payment.router, client.router, support.router)
 
@@ -65,19 +98,17 @@ async def main() -> None:
         await bot.session.close()
         sys.exit(2)  # 2 = sozlamada xato (start.bat qayta urinmaydi)
 
-    try:
-        await bot.set_my_commands([
-            BotCommand(command="start", description="Menyu / Меню / Мәзір"),
-        ])
-    except Exception as e:  # noqa: BLE001
-        # Internet bir lahzaga uzilsa ham bot to'xtamasin — polling o'zi qayta ulanadi
-        logging.warning("Buyruqlar menyusini o'rnatib bo'lmadi (internet?): %s", e)
+    await setup_profile(bot)
 
-    worker = asyncio.create_task(auto_book_loop(bot))
+    tasks = [asyncio.create_task(auto_book_loop(bot))]
+    if config.report_hour is not None:
+        tasks.append(asyncio.create_task(admin.daily_report_loop(bot)))
+        logging.info("📈 Kunlik hisobot har kuni soat %s:00 da adminlarga yuboriladi", config.report_hour)
     try:
         await dp.start_polling(bot)
     finally:
-        worker.cancel()
+        for task in tasks:
+            task.cancel()
         await qoldau.close()
         await bot.session.close()
 
