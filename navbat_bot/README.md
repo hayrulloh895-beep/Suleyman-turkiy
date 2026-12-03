@@ -73,29 +73,22 @@ Har qanday o'zgarishdan keyin botni qayta ishga tushiring.
 
 ## Saytda avtomatik navbat olishni yoqish
 
-1. **Saytga kirish (bir marta):**
-   ```bash
-   python -m bot.qoldau.login
-   ```
-   Brauzer ochiladi. cgr.qoldau.kz ga odatdagidek kiring, keyin terminalda Enter bosing.
-   Sessiya `data/qoldau_session.json` ga saqlanadi. Server ekransiz bo'lsa, buni o'z kompyuteringizda qiling
-   va faylni serverga ko'chiring. Sessiya tugasa, bot adminlarga 🔐 xabar yuboradi: shu qadamni qaytaring.
+1. **Saytni o'rgatish (bir marta):** `saytni_organish.bat` (yoki `python -m bot.qoldau.explore`).
+   Brauzer ochiladi (kompyuterdagi Chrome/Edge, bo'lmasa Chromium o'zi o'rnatiladi). Operator:
+   - saytga kiradi (login / ЭЦП) — sessiya `data/qoldau_session.json` ga saqlanadi, bot shu bilan kiradi;
+   - bo'sh joy **yo'q** sanani tanlab ko'radi («мест нет» yozuvi yozib olinishi uchun);
+   - bo'sh joy **bor** sanaga navbatni oxirigacha oladi;
+   - brauzerni yopadi → `saytni_organish_natija.zip` hosil bo'ladi (har bir bosish, maydon,
+     sahifa HTML + skrinshot, saytning XHR javoblari; parollar yozilmaydi).
+2. Shu ZIP asosida `qoldau_scenario.json` → `booking.steps` yoziladi va `"configured": true` qilinadi.
+   Asosiy actionlar: `goto`, `click`, `fill`, `type`, `select`, `wait_for`, `expect`, `extract`,
+   **`no_slots_if`** (shu element chiqsa — tanlangan sanaga joy yo'q).
+3. Admin panelda arizadagi «🤖» tugmasi bilan sinab ko'ring. Hammasi ishlasa `.env` da `AUTO_BOOK=1` qiling:
+   bot to'langan arizalarni har 30 soniyada o'zi band qiladi.
 
-2. **Saytdagi tugma va maydonlarni yozib olish:**
-   ```bash
-   python -m bot.qoldau.record
-   ```
-   Saytda bitta navbatni qo'lda oling. Ochilgan Inspector har bir bosish uchun selektorni ko'rsatadi.
-
-3. **`qoldau_scenario.json` ni to'ldiring.** `booking.steps` ichidagi namunaviy selektorlarni
-   (`select[name='checkpoint']` va h.k.) haqiqiylari bilan almashtiring, so'ng `"configured": true` qiling.
-   `{plate}` (tyagach), `{trailer}` (pritsep), `{driver_name}`, `{date}`, `{direction_ru}`, `{checkpoint_name}`
-   kabi o'zgaruvchilar ariza ma'lumotlari bilan to'ldiriladi. `{checkpoint_name}` — saytdagi nom
-   (`CHECKPOINT_SITE_NAMES`, `bot/config.py`): saytdagi ro'yxat bilan solishtirib tuzating.
-
-4. Admin panelda arizadagi «🤖 Avto-band qilish» tugmasi bilan sinab ko'ring.
-   Hammasi ishlasa, `.env` da `AUTO_BOOK=1` qiling: bot yangi arizalarni har 30 soniyada o'zi band qiladi.
-   3 ta urinishdan keyin ham bo'lmasa, ariza skrinshot bilan operatorga o'tadi.
+**Joy bo'lmasa:** ariza «📅 Нет мест на эту дату» holatiga o'tadi, mijozga xabar va
+«📅 Выбрать другую дату» tugmasi boradi (to'lov saqlanadi). Mijoz yangi sana tanlagach ariza
+qayta navbatga qo'yiladi. Sessiya tugasa, bot adminlarga 🔐 xabar yuboradi — `saytni_organish.bat` bilan qayta kiring.
 
 ## Tuzilma
 
@@ -111,11 +104,14 @@ bot/
   handlers/payment.py to'lov (kartaga o'tkazma + chek)
   worker.py          avto-band qilish fon jarayoni
   qoldau/client.py   sayt bilan ishlovchi brauzer robot
-  qoldau/login.py    sessiyani saqlash
-  qoldau/record.py   selektorlarni yozib olish
+  qoldau/explore.py  saytni o'rgatish: qadamlarni yozib olish + sessiyani saqlash
+  qoldau/login.py    faqat sessiyani saqlash
+  qoldau/record.py   Playwright codegen (selektorlarni ko'rish)
 qoldau_scenario.json saytdagi qadamlar (kod o'zgartirmasdan sozlanadi)
 deploy/install.sh    VPS serverga 24/7 o'rnatish (systemd)
 avtostart.bat        Windows: kompyuter yoqilganda avtomatik ishga tushirish
+uxlamaslik.bat       Windows: zaryadkada kompyuter uxlamasin
+saytni_organish.bat  Windows: saytni o'rgatish (qarang yuqorida)
 assets/              bot rasmlari (avatar.png, tanishtiruv.png)
 ```
 

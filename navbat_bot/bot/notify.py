@@ -5,7 +5,7 @@ from aiogram import Bot
 from . import db
 from .config import config
 from .i18n import t
-from .keyboards import admin_request_kb
+from .keyboards import admin_request_kb, user_request_kb
 from .texts import request_card
 
 log = logging.getLogger(__name__)
@@ -41,11 +41,12 @@ async def notify_user_status(bot: Bot, req_id: int, extra: str = "") -> None:
     r = await db.get_request(req_id)
     if not r:
         return
-    key = f"ns_{r['status']}" if r["status"] in ("processing", "manual", "done", "rejected") else "ns_default"
+    key = f"ns_{r['status']}" if r["status"] in ("processing", "manual", "no_slots", "done", "rejected") else "ns_default"
     text = t(key) + "\n\n" + request_card(r)
     if extra:
         text += "\n\n" + extra
     try:
-        await bot.send_message(r["tg_id"], text)
+        await bot.send_message(r["tg_id"], text, reply_markup=user_request_kb(req_id, r["status"])
+                               if r["status"] == "no_slots" else None)
     except Exception as e:  # noqa: BLE001
         log.warning("Mijozga yuborilmadi %s: %s", r["tg_id"], e)

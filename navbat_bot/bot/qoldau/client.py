@@ -26,11 +26,16 @@ class SessionExpired(Exception):
     pass
 
 
+class NoSlots(Exception):
+    """Tanlangan sanaga saytda bo'sh navbat yo'q."""
+
+
 @dataclass
 class BookResult:
     ok: bool
     message: str
     screenshot: Path | None = None
+    no_slots: bool = False
 
 
 def request_vars(r: dict) -> dict[str, str]:
@@ -82,8 +87,9 @@ class QoldauClient:
         from playwright.async_api import async_playwright
 
         if self._browser is None:
+            from .explore import launch_browser
             self._pw = await async_playwright().start()
-            self._browser = await self._pw.chromium.launch(headless=config.headless)
+            self._browser = await launch_browser(self._pw, headless=config.headless)
         return await self._browser.new_context(
             storage_state=str(config.storage_state), locale="ru-RU",
             viewport={"width": 1366, "height": 900},
@@ -193,6 +199,11 @@ class QoldauClient:
                 return BookResult(True, msg, shot)
             except SessionExpired:
                 raise
+            except NoSlots as e:
+                log.info("Ariza %s: %s sanasiga bo'sh joy yo'q", request["id"], vars_["date"])
+                shot = await self._shot(page, f"req{request['id']}_noslots")
+                await self._save_state(ctx)
+                return BookResult(False, str(e)[:500], shot, no_slots=True)
             except Exception as e:  # noqa: BLE001
                 log.exception("book %s", request["id"])
                 shot = await self._shot(page, f"req{request['id']}_fail")
@@ -229,9 +240,12 @@ class QoldauClient:
             await page.wait_for_selector(sel, state=step.get("state", "visible"))
         elif a == "expect":  # natija tekshiruvi: topilmasa xato
             await page.wait_for_selector(sel, timeout=step.get("timeout_ms", 15000))
-        elif a == "fail_if":  # masalan "Нет свободных слотов" chiqsa — xato
+        elif a in ("fail_if", "no_slots_if"):
+            # "fail_if" — xato belgisi; "no_slots_if" — shu sanaga bo'sh joy yo'qligi belgisi
             if await page.locator(sel).count() > 0:
                 text = (await page.locator(sel).first.inner_text()).strip()
+                if a == "no_slots_if" or step.get("no_slots"):
+                    raise NoSlots(_fmt(step.get("message", "Нет свободных мест на {date}"), vars_))
                 raise RuntimeError(step.get("message", "Saytda xato") + f": {text}")
         elif a == "extract":
             vars_[step["as"]] = (await page.locator(sel).first.inner_text()).strip()

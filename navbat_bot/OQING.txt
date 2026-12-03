@@ -89,6 +89,19 @@ BOT O'CHMASDAN ISHLASHI UCHUN
      (serverda yoqsangiz, kompyuterdagini o'chiring).
 
 
+SAYTDA AVTOMATIK NAVBAT OLISH (cgr.qoldau.kz)
+-----------------------------------------------------
+  Bot saytga o'zi kirib navbat olishi uchun uni bir marta "o'rgatish" kerak:
+  1) "saytni_organish.bat" ni bosing - brauzer ochiladi.
+  2) Saytga kiring (login / ЭЦП).
+  3) Bo'sh joy YO'Q sanani tanlab ko'ring ('мест нет' chiqsin).
+  4) Keyin bo'sh joy BOR sanaga navbatni oxirigacha oling.
+  5) Brauzerni yoping. "saytni_organish_natija.zip" paydo bo'ladi -
+     shu faylni Claude'ga yuboring. U ssenariyni yozib beradi.
+  Shundan keyin: saytda o'sha kunga joy bo'lmasa, bot mijozga
+  "мест нет" deb yozadi va boshqa sana tanlashni taklif qiladi.
+
+
 O'ZGARTIRISH KIRITISH
 -----------------------------------------------------
   Token, ID, narx, karta, sana oralig'i  ->  .env

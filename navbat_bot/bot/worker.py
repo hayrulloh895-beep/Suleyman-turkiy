@@ -40,6 +40,12 @@ async def process_request(bot: Bot, req_id: int, manual_trigger: bool = False) -
         return
 
     _session_alert_sent = False
+    if res.no_slots:
+        # Shu sanaga joy yo'q — mijozdan boshqa sana so'raymiz (to'lov saqlanadi)
+        await db.set_status(req_id, "no_slots", res.message)
+        await notify_user_status(bot, req_id)
+        await notify_admins_text(bot, f"📅 №{req_id}: на {r['date']} мест нет — клиенту предложено выбрать другую дату.")
+        return
     if res.ok:
         await db.set_status(req_id, "done", res.message)
         await notify_user_status(bot, req_id)

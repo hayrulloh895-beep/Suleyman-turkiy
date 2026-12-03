@@ -2,7 +2,7 @@ import re
 from datetime import date, timedelta
 
 from aiogram import Bot, F, Router
-from aiogram.filters import Command, CommandStart
+from aiogram.filters import Command, CommandStart, StateFilter
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
 from aiogram.types import CallbackQuery, Message
@@ -30,6 +30,14 @@ class Booking(StatesGroup):
     checkpoint = State()
     date = State()
     confirm = State()
+
+
+class ReDate(StatesGroup):
+    """Saytda joy topilmaganda — mavjud ariza uchun yangi sana tanlash."""
+    date = State()
+
+
+DATE_STATES = StateFilter(Booking.date, ReDate.date)
 
 
 def is_admin(uid: int) -> bool:
@@ -121,7 +129,7 @@ async def my_requests(msg: Message):
 async def user_cancel(cb: CallbackQuery, state: FSMContext, bot: Bot):
     req_id = int(cb.data.split(":")[1])
     r = await db.get_request(req_id)
-    if not r or r["tg_id"] != cb.from_user.id or r["status"] not in ("unpaid", "new", "manual"):
+    if not r or r["tg_id"] != cb.from_user.id or r["status"] not in ("unpaid", "new", "manual", "no_slots"):
         await cb.answer(t("cannot_cancel"), show_alert=True)
         return
     await db.set_status(req_id, "cancelled")
@@ -214,20 +222,27 @@ async def got_checkpoint(cb: CallbackQuery, state: FSMContext):
     await cb.answer()
 
 
-@router.callback_query(Booking.date, F.data.startswith("cal:"))
+@router.callback_query(DATE_STATES, F.data.startswith("cal:"))
 async def show_calendar(cb: CallbackQuery):
     year, month = map(int, cb.data.split(":", 1)[1].split("-"))
     await cb.message.edit_text(t("ask_date_calendar", **date_bounds_text()), reply_markup=kb.calendar_kb(year, month))
     await cb.answer()
 
 
-@router.callback_query(Booking.date, F.data == "quick")
-async def back_to_quick(cb: CallbackQuery):
-    await cb.message.edit_text(t("ask_date", **date_bounds_text()), reply_markup=kb.quick_dates_kb())
+@router.callback_query(DATE_STATES, F.data == "quick")
+async def back_to_quick(cb: CallbackQuery, state: FSMContext):
+    if await state.get_state() == ReDate.date.state:
+        text = t("redate_ask", id=(await state.get_data())["req_id"], **date_bounds_text())
+    else:
+        text = t("ask_date", **date_bounds_text())
+    await cb.message.edit_text(text, reply_markup=kb.quick_dates_kb())
     await cb.answer()
 
 
 async def _set_date(message: Message, state: FSMContext, d: date, uid: int) -> None:
+    if await state.get_state() == ReDate.date.state:
+        await _redate(message, state, d, uid)
+        return
     await state.update_data(date=d.strftime("%d.%m.%Y"))
     data = await state.get_data()
     preview = request_card({**data, "id": "—", "status": "new", "tg_id": uid,
@@ -236,7 +251,7 @@ async def _set_date(message: Message, state: FSMContext, d: date, uid: int) -> N
     await state.set_state(Booking.confirm)
 
 
-@router.callback_query(Booking.date, F.data.startswith("date:"))
+@router.callback_query(DATE_STATES, F.data.startswith("date:"))
 async def got_date(cb: CallbackQuery, state: FSMContext):
     d = date.fromisoformat(cb.data.split(":", 1)[1])
     lo, hi = kb.date_range()
@@ -248,7 +263,7 @@ async def got_date(cb: CallbackQuery, state: FSMContext):
     await cb.answer()
 
 
-@router.message(Booking.date, F.text)
+@router.message(DATE_STATES, F.text)
 async def got_date_text(msg: Message, state: FSMContext):
     d = parse_date(msg.text)
     lo, hi = kb.date_range()
@@ -289,6 +304,35 @@ async def got_confirm(cb: CallbackQuery, state: FSMContext, bot: Bot):
     await cb.answer()
 
 
+# ---------- Saytda joy bo'lmasa: boshqa sana tanlash ----------
+
+@router.callback_query(F.data.startswith("redate:"))
+async def redate_start(cb: CallbackQuery, state: FSMContext):
+    req_id = int(cb.data.split(":")[1])
+    r = await db.get_request(req_id)
+    if not r or r["tg_id"] != cb.from_user.id or r["status"] != "no_slots":
+        await cb.answer(t("redate_not_allowed"), show_alert=True)
+        return
+    await state.clear()
+    await state.set_state(ReDate.date)
+    await state.update_data(req_id=req_id)
+    await cb.message.answer("📅", reply_markup=kb.cancel_kb())
+    await cb.message.answer(t("redate_ask", id=req_id, **date_bounds_text()), reply_markup=kb.quick_dates_kb())
+    await cb.answer()
+
+
+async def _redate(message: Message, state: FSMContext, d: date, uid: int) -> None:
+    req_id = (await state.get_data()).get("req_id")
+    await state.clear()
+    r = await db.get_request(req_id) if req_id else None
+    if not r or r["tg_id"] != uid or not await db.change_date(req_id, d.strftime("%d.%m.%Y")):
+        await message.answer(t("redate_not_allowed"), reply_markup=menu(uid))
+        return
+    await message.answer(t("redate_done", id=req_id, date=fmt_date(d)), reply_markup=menu(uid))
+    # Adminlarga yangi sana bilan qayta yuboriladi; AUTO_BOOK=1 bo'lsa bot o'zi qayta urinadi
+    await notify_admins_new(message.bot, req_id)
+
+
 @router.callback_query(F.data == kb.NOOP)
 async def noop(cb: CallbackQuery):
     await cb.answer()
@@ -299,7 +343,7 @@ async def stale_button(cb: CallbackQuery):
     await cb.answer(t("stale_button"), show_alert=True)
 
 
-@router.message(Booking.date)
+@router.message(DATE_STATES)
 @router.message(Booking.direction)
 @router.message(Booking.checkpoint)
 @router.message(Booking.confirm)

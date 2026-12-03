@@ -114,7 +114,9 @@ def user_request_kb(req_id: int, status: str) -> InlineKeyboardMarkup | None:
     b = InlineKeyboardBuilder()
     if status == "unpaid":
         b.button(text=t("btn_pay"), callback_data=f"pay:{req_id}")
-    if status in ("unpaid", "new", "manual"):
+    if status == "no_slots":
+        b.button(text=t("btn_redate"), callback_data=f"redate:{req_id}")
+    if status in ("unpaid", "new", "manual", "no_slots"):
         b.button(text=t("btn_cancel_request"), callback_data=f"ucancel:{req_id}")
         b.adjust(1)
         return b.as_markup()

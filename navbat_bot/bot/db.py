@@ -55,7 +55,7 @@ MIGRATIONS = {
 }
 
 # Ariza holatlari (ruscha nomlari i18n.py da: st_...)
-STATUSES = ("unpaid", "payment_check", "new", "processing", "manual", "done", "rejected", "cancelled")
+STATUSES = ("unpaid", "payment_check", "new", "processing", "manual", "no_slots", "done", "rejected", "cancelled")
 STATUS_TEXT = {st: TEXTS[f"st_{st}"] for st in STATUSES}
 
 
@@ -142,6 +142,18 @@ async def set_status(req_id: int, status: str, result: str | None = None) -> Non
                 (status, result, _now(), req_id),
             )
         await db.commit()
+
+
+async def change_date(req_id: int, new_date: str) -> bool:
+    """Bo'sh joy topilmagan ariza sanasini o'zgartiradi va qayta navbatga qo'yadi."""
+    async with aiosqlite.connect(config.db_path) as db:
+        cur = await db.execute(
+            """UPDATE requests SET date=?, status='new', result=NULL, attempts=0, updated_at=?
+               WHERE id=? AND status='no_slots'""",
+            (new_date, _now(), req_id),
+        )
+        await db.commit()
+        return cur.rowcount == 1
 
 
 async def mark_paid(req_id: int, method: str, ref: str) -> bool:
