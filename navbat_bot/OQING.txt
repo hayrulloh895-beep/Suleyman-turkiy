@@ -69,8 +69,8 @@ BOT O'CHMASDAN ISHLASHI UCHUN
   A) O'z kompyuteringizda:
      - "avtostart.bat" ni bir marta bosing: kompyuter yoqilganda
        bot o'zi ishga tushadi. (O'chirish: avtostart_ochirish.bat)
-     - Kompyuter uxlab qolmasin:
-       Параметры -> Система -> Питание -> Спящий режим: Никогда
+     - "uxlamaslik.bat" ni bir marta bosing: zaryadkada turganda kompyuter
+       uxlamaydi, noutbuk qopqog'i yopilsa ham bot ishlayveradi.
      - Bot xato bilan to'xtasa, 10 soniyada o'zi qayta yonadi.
      Kamchiligi: kompyuter o'chsa yoki internet uzilsa - bot ham to'xtaydi.
 
