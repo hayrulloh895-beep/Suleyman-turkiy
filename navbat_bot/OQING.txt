@@ -60,7 +60,9 @@ KERAK BO'LADI:
 -----------------------------------------------------
   Telegram'da @BotFather -> /mybots -> botingiz -> Edit Bot
     -> Edit Botpic             -> assets\avatar.png ni yuboring
-    -> Edit Description Picture -> assets\tanishtiruv.png ni yuboring
+    -> Edit Description Picture -> assets\tanishtiruv_HD.png ni yuboring
+       (BotFather 640x360 kerak desa -> assets\tanishtiruv.png ni yuboring)
+  Rasmni FAYL qilib emas, oddiy RASM (фото) qilib yuboring.
 
 
 BOT O'CHMASDAN ISHLASHI UCHUN

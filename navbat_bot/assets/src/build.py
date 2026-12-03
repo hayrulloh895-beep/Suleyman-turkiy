@@ -17,16 +17,16 @@ html,body{margin:0;width:640px;height:360px;overflow:hidden;font-family:Inter,sa
 .wrap{position:relative;width:640px;height:360px}
 .bg{position:absolute;inset:0}
 .art{position:absolute;left:-6px;top:38px;width:330px;height:330px}
-.txt{position:absolute;left:318px;top:44px;width:300px;color:#fff}
+.txt{position:absolute;left:318px;top:44px;width:312px;color:#fff}
 .pill{display:inline-block;background:#FFC107;color:#0B2A66;font-weight:800;font-size:12px;
       letter-spacing:1.6px;padding:6px 12px;border-radius:999px}
-h1{margin:14px 0 0;font-family:'Inter Display',Inter,sans-serif;font-weight:800;font-size:42px;line-height:1.02;letter-spacing:-1px}
-.sub{margin-top:12px;font-size:15px;font-weight:600;line-height:1.45;color:rgba(255,255,255,.88)}
-.langs{margin-top:16px;display:flex;flex-wrap:wrap;gap:6px}
-.langs span{font-size:11.5px;font-weight:700;padding:5px 8px;border-radius:8px;background:rgba(255,255,255,.14);
-            border:1px solid rgba(255,255,255,.25)}
+h1{margin:14px 0 0;font-family:'Inter Display',Inter,sans-serif;font-weight:800;font-size:43px;line-height:1.02;letter-spacing:-1px;text-shadow:0 3px 0 #062766}
+.sub{margin-top:12px;font-size:16px;font-weight:700;line-height:1.4;color:#FFFFFF}
+.langs{margin-top:16px;display:flex;flex-wrap:nowrap;gap:5px;white-space:nowrap}
+.langs span{font-size:12px;font-weight:800;padding:5px 6px;border-radius:8px;background:#0A2A6B;
+            border:1.5px solid #6FA3F5}
 .cta{position:absolute;right:22px;bottom:20px;background:#fff;color:#0B3A8C;font-weight:800;font-size:15px;
-     padding:9px 16px;border-radius:12px;box-shadow:0 6px 18px rgba(4,25,63,.35)}
+     padding:9px 16px;border-radius:12px;box-shadow:0 5px 0 #062766}
 """
 banner = (HEAD.format(css=css) + '<div class="wrap">'
           '<svg class="bg" viewBox="0 0 640 360" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">'
