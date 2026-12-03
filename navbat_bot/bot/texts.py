@@ -25,6 +25,8 @@ def request_card(r: dict, with_user: bool = False) -> str:
         f"{t('card_checkpoint')}: <b>{escape(CHECKPOINTS.get(r['checkpoint'], r['checkpoint']))}</b>",
         f"{t('card_date')}: <b>{escape(r['date'])}</b>",
     ]
+    if r.get("booked_date"):
+        lines.append(f"{t('card_booked')}: <b>{escape(r['booked_date'])}</b>")
     if r.get("price"):
         paid = t("card_paid") if r.get("paid") else t("card_unpaid")
         lines.append(f"{t('card_price')}: <b>{fmt_sum(r['price'])}</b> ({paid})")

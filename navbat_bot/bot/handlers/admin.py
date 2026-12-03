@@ -190,7 +190,7 @@ def payments_csv(rows: list[dict]) -> bytes:
     buf = io.StringIO()
     w = csv.writer(buf, delimiter=";")
     w.writerow(["Заявка №", "Дата оплаты", "Сумма (тенге)", "Способ", "Кто подтвердил",
-                "Статус", "ФИО водителя", "Тягач", "Прицеп", "Въезд/выезд", "Пункт", "Дата очереди",
+                "Статус", "ФИО водителя", "Тягач", "Прицеп", "Въезд/выезд", "Пункт", "Пересечь до", "Дата очереди",
                 "Telegram ID"])
     for r in rows:
         w.writerow([
@@ -198,7 +198,7 @@ def payments_csv(rows: list[dict]) -> bytes:
             METHOD_NAME.get(r["payment_method"], r["payment_method"]), r["payment_ref"],
             STATUS_TEXT.get(r["status"], r["status"]),
             r["driver_name"], r["plate"], r.get("trailer") or "", t("dir_" + r["direction"]).split(" ", 1)[-1],
-            CHECKPOINTS.get(r["checkpoint"], r["checkpoint"]), r["date"], r["tg_id"],
+            CHECKPOINTS.get(r["checkpoint"], r["checkpoint"]), r["date"], r.get("booked_date") or "", r["tg_id"],
         ])
     return buf.getvalue().encode("utf-8-sig")  # Excel kirillni to'g'ri ko'rsatishi uchun
 

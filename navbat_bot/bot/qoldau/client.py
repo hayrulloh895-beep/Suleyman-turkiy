@@ -7,7 +7,7 @@ import asyncio
 import json
 import logging
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import date, datetime, timedelta
 from pathlib import Path
 
 from ..config import CHECKPOINT_SITE_NAMES, CHECKPOINTS, config
@@ -36,18 +36,30 @@ class BookResult:
     message: str
     screenshot: Path | None = None
     no_slots: bool = False
+    booked_date: str | None = None  # qaysi kunga navbat olindi (dd.mm.yyyy)
 
 
-def request_vars(r: dict) -> dict[str, str]:
-    d = datetime.strptime(r["date"], "%d.%m.%Y").date()
+def candidate_days(r: dict, each_day: bool = True) -> list[date]:
+    """Mijoz "shu sanagacha o'tishim kerak" degan — eng yaqin ruxsat etilgan kundan shu sanagacha."""
+    deadline = datetime.strptime(r["date"], "%d.%m.%Y").date()
+    if not each_day:
+        return [deadline]
+    start = date.today() + timedelta(days=config.min_days_ahead)
+    return [start + timedelta(days=i) for i in range((deadline - start).days + 1)]
+
+
+def request_vars(r: dict, day: date | None = None) -> dict[str, str]:
+    """Ssenariy uchun o'zgaruvchilar. {date} — hozir tekshirilayotgan kun, {deadline} — mijoz aytgan oxirgi kun."""
+    d = day or datetime.strptime(r["date"], "%d.%m.%Y").date()
     return {
         "id": str(r["id"]),
+        "deadline": r["date"],
         "plate": r["plate"],
         "trailer": r.get("trailer") or "",
         "driver_name": r["driver_name"],
         "phone": r.get("phone") or "",
         "phone_digits": (r.get("phone") or "").lstrip("+"),
-        "date": r["date"],
+        "date": f"{d:%d.%m.%Y}",
         "date_iso": d.isoformat(),
         "day": str(d.day),
         "checkpoint": r["checkpoint"],
@@ -178,38 +190,51 @@ class QoldauClient:
                     await ctx.close()
 
     async def book(self, request: dict) -> BookResult:
+        """Mijoz aytgan sanagacha har bir kunni tekshiradi va eng yaqin bo'sh kunga navbat oladi."""
         sc = self.scenario()
         booking = sc.get("booking", {})
         if not booking.get("configured"):
             raise NotConfigured(
                 "Avto-band qilish ssenariysi hali sozlanmagan (qoldau_scenario.json → booking.configured)."
             )
-        vars_ = request_vars(request)
+        days = candidate_days(request, booking.get("search_each_day", True))
+        if not days:
+            return BookResult(False, f"Срок {request['date']} уже прошёл", None, no_slots=True)
         async with self._lock:
             ctx = await self._context()
             page = await ctx.new_page()
             page.set_default_timeout(booking.get("timeout_ms", 20000))
             try:
-                for i, step in enumerate(booking["steps"], 1):
-                    await self._run_step(page, step, vars_)
-                    log.info("Ariza %s: %d-qadam bajarildi (%s)", request["id"], i, step.get("action"))
-                shot = await self._shot(page, f"req{request['id']}_ok")
-                await self._save_state(ctx)
-                msg = _fmt(booking.get("success_template", "Navbat olindi"), vars_)
-                return BookResult(True, msg, shot)
-            except SessionExpired:
-                raise
-            except NoSlots as e:
-                log.info("Ariza %s: %s sanasiga bo'sh joy yo'q", request["id"], vars_["date"])
+                for day in days:
+                    vars_ = request_vars(request, day)
+                    try:
+                        for i, step in enumerate(booking["steps"], 1):
+                            await self._run_step(page, step, vars_)
+                            log.debug("Ariza %s, %s: %d-qadam (%s)", request["id"], vars_["date"], i, step.get("action"))
+                    except NoSlots:
+                        log.info("Ariza %s: %s — joy yo'q, keyingi kun", request["id"], vars_["date"])
+                        continue
+                    log.info("Ariza %s: %s kuniga navbat olindi", request["id"], vars_["date"])
+                    shot = await self._shot(page, f"req{request['id']}_ok")
+                    await self._save_state(ctx)
+                    msg = _fmt(booking.get("success_template", "Очередь на {date}"), vars_)
+                    return BookResult(True, msg, shot, booked_date=vars_["date"])
                 shot = await self._shot(page, f"req{request['id']}_noslots")
                 await self._save_state(ctx)
-                return BookResult(False, str(e)[:500], shot, no_slots=True)
+                first, last = days[0], days[-1]
+                return BookResult(False, f"Нет свободных мест с {first:%d.%m.%Y} по {last:%d.%m.%Y}",
+                                  shot, no_slots=True)
+            except SessionExpired:
+                raise
             except Exception as e:  # noqa: BLE001
                 log.exception("book %s", request["id"])
                 shot = await self._shot(page, f"req{request['id']}_fail")
                 return BookResult(False, f"{type(e).__name__}: {e}"[:500], shot)
             finally:
-                await ctx.close()
+                try:
+                    await ctx.close()
+                except Exception:  # noqa: BLE001 — bot to'xtatilayotgan bo'lishi mumkin
+                    pass
 
     async def _run_step(self, page, step: dict, vars_: dict) -> None:
         a = step["action"]

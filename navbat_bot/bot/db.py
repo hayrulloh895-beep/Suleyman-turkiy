@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timedelta
 
 import aiosqlite
 
@@ -33,6 +33,7 @@ CREATE TABLE IF NOT EXISTS requests (
     payment_method TEXT,
     payment_ref TEXT,
     paid_at TEXT,
+    booked_date TEXT,
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL
 );
@@ -48,6 +49,7 @@ MIGRATIONS = {
         "payment_method": "payment_method TEXT",
         "payment_ref": "payment_ref TEXT",
         "paid_at": "paid_at TEXT",
+        "booked_date": "booked_date TEXT",
     },
     "users": {
         "lang": "lang TEXT",
@@ -148,12 +150,41 @@ async def change_date(req_id: int, new_date: str) -> bool:
     """Bo'sh joy topilmagan ariza sanasini o'zgartiradi va qayta navbatga qo'yadi."""
     async with aiosqlite.connect(config.db_path) as db:
         cur = await db.execute(
-            """UPDATE requests SET date=?, status='new', result=NULL, attempts=0, updated_at=?
+            """UPDATE requests SET date=?, status='new', result=NULL, booked_date=NULL, attempts=0, updated_at=?
                WHERE id=? AND status='no_slots'""",
             (new_date, _now(), req_id),
         )
         await db.commit()
         return cur.rowcount == 1
+
+
+async def reset_processing() -> int:
+    """Bot qidiruv o'rtasida to'xtatilgan bo'lsa — "В обработке" arizalarni qayta navbatga qaytaradi."""
+    async with aiosqlite.connect(config.db_path) as db:
+        cur = await db.execute("UPDATE requests SET status='new', updated_at=? WHERE status='processing'", (_now(),))
+        await db.commit()
+        return cur.rowcount
+
+
+async def set_booked(req_id: int, booked_date: str, result: str) -> None:
+    async with aiosqlite.connect(config.db_path) as db:
+        await db.execute(
+            "UPDATE requests SET status='done', booked_date=?, result=?, updated_at=? WHERE id=?",
+            (booked_date, result, _now(), req_id),
+        )
+        await db.commit()
+
+
+async def stale_no_slots(minutes: int, limit: int = 5) -> list[dict]:
+    """Qayta qidirish vaqti kelgan "joy yo'q" arizalar (eng eskisi birinchi)."""
+    cutoff = (datetime.now() - timedelta(minutes=minutes)).isoformat(timespec="seconds")
+    async with aiosqlite.connect(config.db_path) as db:
+        db.row_factory = aiosqlite.Row
+        cur = await db.execute(
+            "SELECT * FROM requests WHERE status='no_slots' AND updated_at < ? ORDER BY updated_at LIMIT ?",
+            (cutoff, limit),
+        )
+        return [dict(r) for r in await cur.fetchall()]
 
 
 async def mark_paid(req_id: int, method: str, ref: str) -> bool:

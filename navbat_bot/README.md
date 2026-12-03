@@ -86,9 +86,14 @@ Har qanday o'zgarishdan keyin botni qayta ishga tushiring.
 3. Admin panelda arizadagi «🤖» tugmasi bilan sinab ko'ring. Hammasi ishlasa `.env` da `AUTO_BOOK=1` qiling:
    bot to'langan arizalarni har 30 soniyada o'zi band qiladi.
 
-**Joy bo'lmasa:** ariza «📅 Нет мест на эту дату» holatiga o'tadi, mijozga xabar va
-«📅 Выбрать другую дату» tugmasi boradi (to'lov saqlanadi). Mijoz yangi sana tanlagach ariza
-qayta navbatga qo'yiladi. Sessiya tugasa, bot adminlarga 🔐 xabar yuboradi — `saytni_organish.bat` bilan qayta kiring.
+**Qidiruv:** mijoz sana emas, **«shu sanagacha o'tishim kerak»** degan oxirgi kunni tanlaydi. Bot eng yaqin
+ruxsat etilgan kundan (`MIN_DAYS_AHEAD`) shu sanagacha har bir kunni ssenariy bilan tekshiradi (`{date}` —
+tekshirilayotgan kun, `{deadline}` — oxirgi kun), birinchi bo'sh kunga navbat oladi va mijozga
+«📅 Очередь оформлена на 09.12.2026» deb yuboradi.
+
+**Joy bo'lmasa:** ariza «📅 Пока нет мест до этой даты» holatiga o'tadi, mijozga bir marta xabar va
+«📅 Выбрать другую дату» tugmasi boradi (to'lov saqlanadi). `AUTO_BOOK=1` bo'lsa bot har 30 daqiqada
+jimgina qayta qidiradi va joy chiqishi bilan oladi. Sessiya tugasa, bot adminlarga 🔐 xabar yuboradi — `saytni_organish.bat` bilan qayta kiring.
 
 ## Tuzilma
 

@@ -15,7 +15,8 @@
   "booking": {
     "configured": false,
     "timeout_ms": 20000,
-    "success_template": "Saytda navbat band qilindi. Talon: {ticket}",
+    "success_template": "Очередь на {date}. Талон: {ticket}",
+    "search_each_day": true,
     "steps": [
       {"action": "goto", "url": "/ru/admin/ЗАМЕНИТЕ/booking/create"},
       {"action": "select", "selector": "select[name='checkpoint']", "label": "{checkpoint_name}"},
@@ -26,7 +27,7 @@
       {"action": "fill", "selector": "input[name='date']", "value": "{date}"},
       {"action": "click", "selector": "text=Найти слоты"},
       {"action": "wait", "ms": 1500},
-      {"action": "fail_if", "selector": "text=Нет свободных", "message": "Bo'sh vaqt yo'q"},
+      {"action": "no_slots_if", "selector": "text=Нет свободных"},
       {"action": "click", "selector": ".slot.available >> nth=0"},
       {"action": "click", "selector": "button:has-text('Забронировать')"},
       {"action": "click", "selector": "button:has-text('Оплатить с кошелька')"},
@@ -46,9 +47,10 @@
     "wait_for": "element chiqishini kutish: selector",
     "expect": "muvaffaqiyat belgisi — topilmasa xato: selector",
     "fail_if": "xato belgisi — topilsa xato: selector, message",
+    "no_slots_if": "shu element chiqsa — bu kunga joy yo'q, bot keyingi kunni tekshiradi: selector",
     "extract": "matnni o'qib o'zgaruvchiga saqlash: selector, as",
     "only_if": "har qanday qadamga qo'shiladi: o'zgaruvchi bo'sh bo'lsa qadam o'tkaziladi"
   },
 
-  "_ozgaruvchilar": ["id", "plate (tyagach raqami)", "trailer (pritsep raqami, bo'sh bo'lishi mumkin)", "driver_name (F.I.O.)", "date (dd.mm.yyyy)", "date_iso (yyyy-mm-dd)", "day", "checkpoint (khorgos/dulata/alashankou)", "checkpoint_name (saytdagi nom: Нур Жолы / Кольжат / Достык)", "checkpoint_title (Хоргос / Дулата / Алашанькоу)", "direction (in/out)", "direction_ru (Въезд/Выезд)", "vehicle_ru (Грузовой)"]
+  "_ozgaruvchilar": ["id", "plate (tyagach raqami)", "trailer (pritsep raqami, bo'sh bo'lishi mumkin)", "driver_name (F.I.O.)", "date (tekshirilayotgan kun, dd.mm.yyyy)", "date_iso (yyyy-mm-dd)", "deadline (mijoz aytgan oxirgi kun)", "day", "checkpoint (khorgos/dulata/alashankou)", "checkpoint_name (saytdagi nom: Нур Жолы / Кольжат / Достык)", "checkpoint_title (Хоргос / Дулата / Алашанькоу)", "direction (in/out)", "direction_ru (Въезд/Выезд)", "vehicle_ru (Грузовой)"]
 }

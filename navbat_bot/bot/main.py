@@ -90,6 +90,8 @@ async def main() -> None:
 
     logging.info("🚀 Bot ishga tushmoqda...")
     await db.init_db()
+    if n := await db.reset_processing():
+        logging.info("↩️ %s ta to'xtab qolgan ariza qayta navbatga qo'yildi", n)
     bot = Bot(config.bot_token, default=DefaultBotProperties(parse_mode=ParseMode.HTML))
     dp = Dispatcher(storage=MemoryStorage())
     # Tartib muhim: admin → payment → client → support (qolgan matnlar operatorga)

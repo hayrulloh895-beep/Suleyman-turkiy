@@ -42,9 +42,9 @@ async def notify_user_status(bot: Bot, req_id: int, extra: str = "") -> None:
     if not r:
         return
     key = f"ns_{r['status']}" if r["status"] in ("processing", "manual", "no_slots", "done", "rejected") else "ns_default"
-    text = t(key) + "\n\n" + request_card(r)
-    if extra:
-        text += "\n\n" + extra
+    if key == "ns_no_slots" and config.auto_book:
+        key = "ns_no_slots_search"  # bot o'zi qayta qidiradi
+    text = t(key) + ("\n" + extra if extra else "") + "\n\n" + request_card(r)
     try:
         await bot.send_message(r["tg_id"], text, reply_markup=user_request_kb(req_id, r["status"])
                                if r["status"] == "no_slots" else None)
