@@ -39,7 +39,8 @@ class Config:
     bot_name: str = os.getenv("BOT_NAME", "Очередь на границе").strip()
 
     # To'lov — qozoq tengesida
-    price: int = _int("PRICE", 0)
+    # Eski .env dagi PRICE_TRUCK ham qabul qilinadi ("460.000" -> 460000)
+    price: int = _int("PRICE", _int("PRICE_TRUCK", 0))
     card_number: str = os.getenv("CARD_NUMBER", "").strip()
     card_holder: str = os.getenv("CARD_HOLDER", "").strip()
     card_bank: str = os.getenv("CARD_BANK", "").strip()

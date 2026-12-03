@@ -42,7 +42,8 @@ async def wait_for_telegram(bot: Bot) -> bool:
         if not config.admin_ids:
             logging.warning("⚠️ ADMIN_IDS .env faylida yozilmagan — admin panel hech kimga ko'rinmaydi")
         if os.getenv("PRICE_TRUCK") and not os.getenv("PRICE"):
-            logging.warning("⚠️ .env eski: PRICE_TRUCK o'rniga endi PRICE=... (tengeda) yozing")
+            logging.warning("ℹ️ .env eski: PRICE_TRUCK olindi — narx %s ₸. Keyinchalik PRICE=... deb yozing",
+                            config.price)
         if config.price and not config.card_number:
             logging.warning("⚠️ PRICE yozilgan, lekin CARD_NUMBER yo'q — arizalar to'lovsiz qabul qilinadi")
         return True
