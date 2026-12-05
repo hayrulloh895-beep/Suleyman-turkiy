@@ -23,7 +23,7 @@ def request_card(r: dict, with_user: bool = False) -> str:
         f"{t('card_trailer')}: " + (f"<code>{escape(r['trailer'])}</code>" if r.get("trailer") else t("card_no_trailer")),
         f"{t('card_direction')}: {t('dir_' + r['direction'])}",
         f"{t('card_checkpoint')}: <b>{escape(CHECKPOINTS.get(r['checkpoint'], r['checkpoint']))}</b>",
-        f"{t('card_date')}: <b>{escape(r['date'])}</b>",
+        f"{t('card_date_exact' if r.get('date_mode') == 'exact' else 'card_date')}: <b>{escape(r['date'])}</b>",
     ]
     if r.get("booked_date"):
         lines.append(f"{t('card_booked')}: <b>{escape(r['booked_date'])}</b>")

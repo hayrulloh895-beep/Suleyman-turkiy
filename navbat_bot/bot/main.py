@@ -10,7 +10,7 @@ from aiogram.exceptions import TelegramNetworkError, TelegramUnauthorizedError
 from aiogram.fsm.storage.memory import MemoryStorage
 from aiogram.types import BotCommand
 
-from . import db
+from . import availability, db
 from .config import config
 from .handlers import admin, client, payment, support
 from .i18n import t
@@ -103,7 +103,8 @@ async def main() -> None:
 
     await setup_profile(bot)
 
-    tasks = [asyncio.create_task(auto_book_loop(bot))]
+    tasks = [asyncio.create_task(auto_book_loop(bot)),
+             asyncio.create_task(availability.refresh_loop(bot, client.notify_watcher))]
     if config.report_hour is not None:
         tasks.append(asyncio.create_task(admin.daily_report_loop(bot)))
         logging.info("📈 Kunlik hisobot har kuni soat %s:00 da adminlarga yuboriladi", config.report_hour)

@@ -34,8 +34,16 @@ CREATE TABLE IF NOT EXISTS requests (
     payment_ref TEXT,
     paid_at TEXT,
     booked_date TEXT,
+    date_mode TEXT,
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS slot_watch (
+    tg_id INTEGER NOT NULL,
+    checkpoint TEXT NOT NULL,
+    direction TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    PRIMARY KEY (tg_id, checkpoint, direction)
 );
 CREATE INDEX IF NOT EXISTS idx_requests_status ON requests(status);
 CREATE INDEX IF NOT EXISTS idx_requests_tg ON requests(tg_id);
@@ -50,6 +58,7 @@ MIGRATIONS = {
         "payment_ref": "payment_ref TEXT",
         "paid_at": "paid_at TEXT",
         "booked_date": "booked_date TEXT",
+        "date_mode": "date_mode TEXT",
     },
     "users": {
         "lang": "lang TEXT",
@@ -93,12 +102,12 @@ async def create_request(data: dict) -> int:
     async with aiosqlite.connect(config.db_path) as db:
         cur = await db.execute(
             """INSERT INTO requests (tg_id, checkpoint, direction, vehicle_type, plate, trailer,
-                   driver_name, phone, date, status, price, created_at, updated_at)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                   driver_name, phone, date, date_mode, status, price, created_at, updated_at)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
             (
                 data["tg_id"], data["checkpoint"], data["direction"], data.get("vehicle_type", "truck"),
                 data["plate"], data.get("trailer"), data["driver_name"], data.get("phone", ""),
-                data["date"], data.get("status", "new"), data.get("price", 0), now, now,
+                data["date"], data.get("date_mode"), data.get("status", "new"), data.get("price", 0), now, now,
             ),
         )
         await db.commit()
@@ -146,13 +155,14 @@ async def set_status(req_id: int, status: str, result: str | None = None) -> Non
         await db.commit()
 
 
-async def change_date(req_id: int, new_date: str) -> bool:
+async def change_date(req_id: int, new_date: str, date_mode: str | None = None) -> bool:
     """Bo'sh joy topilmagan ariza sanasini o'zgartiradi va qayta navbatga qo'yadi."""
     async with aiosqlite.connect(config.db_path) as db:
         cur = await db.execute(
-            """UPDATE requests SET date=?, status='new', result=NULL, booked_date=NULL, attempts=0, updated_at=?
+            """UPDATE requests SET date=?, date_mode=?, status='new', result=NULL, booked_date=NULL,
+                   attempts=0, updated_at=?
                WHERE id=? AND status='no_slots'""",
-            (new_date, _now(), req_id),
+            (new_date, date_mode, _now(), req_id),
         )
         await db.commit()
         return cur.rowcount == 1
@@ -319,3 +329,24 @@ async def day_summary(day: str) -> dict:
         new_users = (await cur.fetchone())[0]
     return {"day": day, "requests": requests, "clients": clients, "paid": paid, "income": income,
             "done": done, "new_users": new_users}
+
+
+async def add_watch(tg_id: int, checkpoint: str, direction: str) -> None:
+    """Mijoz "bo'sh kun chiqsa xabar bering" dedi."""
+    async with aiosqlite.connect(config.db_path) as db:
+        await db.execute(
+            "INSERT OR REPLACE INTO slot_watch (tg_id, checkpoint, direction, created_at) VALUES (?, ?, ?, ?)",
+            (tg_id, checkpoint, direction, _now()),
+        )
+        await db.commit()
+
+
+async def pop_watchers(checkpoint: str, direction: str) -> list[int]:
+    """Kutayotgan mijozlarni qaytaradi va ro'yxatdan o'chiradi (bir martalik xabar)."""
+    async with aiosqlite.connect(config.db_path) as db:
+        cur = await db.execute(
+            "SELECT tg_id FROM slot_watch WHERE checkpoint=? AND direction=?", (checkpoint, direction))
+        ids = [r[0] for r in await cur.fetchall()]
+        await db.execute("DELETE FROM slot_watch WHERE checkpoint=? AND direction=?", (checkpoint, direction))
+        await db.commit()
+        return ids

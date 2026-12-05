@@ -42,7 +42,9 @@ async def notify_user_status(bot: Bot, req_id: int, extra: str = "") -> None:
     if not r:
         return
     key = f"ns_{r['status']}" if r["status"] in ("processing", "manual", "no_slots", "done", "rejected") else "ns_default"
-    if key == "ns_no_slots" and config.auto_book:
+    if key == "ns_no_slots" and r.get("date_mode") == "exact":
+        key = "ns_no_slots_exact"  # mijoz tanlagan kunni boshqalar band qilib qo'ygan
+    elif key == "ns_no_slots" and config.auto_book:
         key = "ns_no_slots_search"  # bot o'zi qayta qidiradi
     text = t(key) + ("\n" + extra if extra else "") + "\n\n" + request_card(r)
     try:

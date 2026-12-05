@@ -87,7 +87,7 @@ async def got_receipt(msg: Message, state: FSMContext, bot: Bot):
 
 
 # Chek kutilayotganda ham menyu tugmalari ishlashi kerak
-MENU_BUTTONS = {t("btn_cancel"), t("btn_book"), t("btn_my"), t("btn_help"), t("btn_operator"),
+MENU_BUTTONS = {t("btn_cancel"), t("btn_book"), t("btn_my"), t("btn_help"), t("btn_operator"), t("btn_free_dates"),
                 kb.ADMIN_PANEL_BTN, "/start"}
 
 

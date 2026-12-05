@@ -102,6 +102,19 @@ SAYTDA AVTOMATIK NAVBAT OLISH (cgr.qoldau.kz)
   "мест нет" deb yozadi va boshqa sana tanlashni taklif qiladi.
 
 
+BO'SH KUNLARNI KO'RSATISH ("📅 Свободные даты" tugmasi)
+-----------------------------------------------------
+  Sayt ulangandan keyin botda yangi tugma chiqadi.
+  Mijoz yo'nalish va punktni tanlaydi - bot saytdan qaysi
+  kunlarda joy borligini ko'rsatadi (har 10 daqiqada yangilanadi).
+  Ariza berishda mijoz sanani o'zi yoza olmaydi - faqat joy BOR
+  kunlar tugma bo'lib chiqadi. Joy yo'q bo'lsa "🔔 Сообщить,
+  когда появятся" tugmasi bor - joy chiqsa bot o'zi xabar beradi.
+  Sayt ishlamay qolsa - bot eski usulga o'tadi: mijoz "shu
+  sanagacha o'tishim kerak" deb tanlaydi, bot o'zi qidiradi.
+  Bu ishlashi uchun ham "saytni_organish_natija.zip" kerak.
+
+
 O'ZGARTIRISH KIRITISH
 -----------------------------------------------------
   Token, ID, narx, karta, sana oralig'i  ->  .env

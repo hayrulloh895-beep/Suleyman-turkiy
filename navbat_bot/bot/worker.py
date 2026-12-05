@@ -46,6 +46,9 @@ async def process_request(bot: Bot, req_id: int, manual_trigger: bool = False) -
         # Mijoz aytgan sanagacha joy yo'q. Mijozga bir marta xabar beriladi, keyin bot
         # (AUTO_BOOK=1 bo'lsa) har RECHECK_MINUTES da jimgina qayta qidiradi.
         await db.set_status(req_id, "no_slots", res.message)
+        if r.get("date_mode") == "exact":
+            from . import availability
+            availability.drop_day(r["checkpoint"], r["direction"], datetime.strptime(r["date"], "%d.%m.%Y").date())
         if prev_status != "no_slots" or manual_trigger:
             await notify_user_status(bot, req_id)
             await notify_admins_text(bot, f"📅 №{req_id}: {res.message} — клиенту предложено выбрать другую дату"

@@ -14,8 +14,11 @@ NOOP = "noop"
 # ---------- Mijoz klaviaturalari ----------
 
 def main_menu(is_admin: bool = False) -> ReplyKeyboardMarkup:
-    rows = [
-        [KeyboardButton(text=t("btn_book"))],
+    from .availability import enabled as free_dates_enabled
+    rows = [[KeyboardButton(text=t("btn_book"))]]
+    if free_dates_enabled():
+        rows.append([KeyboardButton(text=t("btn_free_dates"))])
+    rows += [
         [KeyboardButton(text=t("btn_my")), KeyboardButton(text=t("btn_help"))],
         [KeyboardButton(text=t("btn_operator"))],
     ]
@@ -64,6 +67,40 @@ def quick_dates_kb() -> InlineKeyboardMarkup:
             label = TEXTS.get(f"quick_{n}") or t("quick_n", n=n)
             b.button(text=f"{label} — {_short(d)}", callback_data=f"date:{d.isoformat()}")
     b.button(text=t("btn_calendar"), callback_data=f"cal:{lo:%Y-%m}")
+    b.adjust(1)
+    return b.as_markup()
+
+
+def free_dates_kb(days: dict, prefix: str, checkpoint: str, direction: str) -> InlineKeyboardMarkup:
+    """Saytda joy bor kunlar tugmalari. prefix: "adate" (ariza uchun) yoki "" (faqat ko'rish)."""
+    b = InlineKeyboardBuilder()
+    sizes = []
+    if prefix:
+        for d in sorted(days)[:30]:
+            n = days[d]
+            b.button(text=f"✅ {_short(d)}" + (f" · {n}" if n else ""), callback_data=f"{prefix}:{d.isoformat()}")
+        sizes = [2] * ((min(len(days), 30) + 1) // 2)
+    if not days:
+        b.button(text=t("btn_watch"), callback_data=f"watch:{checkpoint}:{direction}")
+        sizes.append(1)
+    b.button(text=t("btn_refresh"), callback_data=f"fref:{prefix or 'view'}:{checkpoint}:{direction}")
+    sizes.append(1)
+    b.adjust(*sizes)
+    return b.as_markup()
+
+
+def free_directions_kb() -> InlineKeyboardMarkup:
+    b = InlineKeyboardBuilder()
+    for key in DIRECTIONS:
+        b.button(text=t("dir_" + key), callback_data=f"fdir:{key}")
+    b.adjust(1)
+    return b.as_markup()
+
+
+def free_checkpoints_kb(direction: str) -> InlineKeyboardMarkup:
+    b = InlineKeyboardBuilder()
+    for key, title in CHECKPOINTS.items():
+        b.button(text=f"🛂 {title}", callback_data=f"fcp:{direction}:{key}")
     b.adjust(1)
     return b.as_markup()
 

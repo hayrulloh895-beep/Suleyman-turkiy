@@ -42,8 +42,9 @@ class BookResult:
 def candidate_days(r: dict, each_day: bool = True) -> list[date]:
     """Mijoz "shu sanagacha o'tishim kerak" degan — eng yaqin ruxsat etilgan kundan shu sanagacha."""
     deadline = datetime.strptime(r["date"], "%d.%m.%Y").date()
-    if not each_day:
-        return [deadline]
+    if not each_day or r.get("date_mode") == "exact":
+        # Mijoz saytdagi bo'sh kunlar ro'yxatidan aniq bir kunni tanlagan
+        return [deadline] if deadline >= date.today() else []
     start = date.today() + timedelta(days=config.min_days_ahead)
     return [start + timedelta(days=i) for i in range((deadline - start).days + 1)]
 
@@ -66,11 +67,46 @@ def request_vars(r: dict, day: date | None = None) -> dict[str, str]:
         # Saytdagi nom (Нур Жолы / Кольжат / Достык) va botdagi nom (Хоргос / Дулата / Алашанькоу)
         "checkpoint_name": CHECKPOINT_SITE_NAMES.get(r["checkpoint"], r["checkpoint"]),
         "checkpoint_title": CHECKPOINTS.get(r["checkpoint"], r["checkpoint"]),
+        "checkpoint_id": str(_checkpoint_ids().get(r["checkpoint"], "")),
         "direction": r["direction"],
         "direction_ru": DIRECTION_RU.get(r["direction"], r["direction"]),
         "vehicle_type": r.get("vehicle_type") or "truck",
         "vehicle_ru": VEHICLE_RU.get(r.get("vehicle_type") or "truck", "Грузовой"),
     }
+
+
+def _checkpoint_ids() -> dict:
+    """Saytdagi punkt ID lari (qoldau_scenario.json → checkpoint_ids), API so'rovlari uchun."""
+    try:
+        return json.loads(Path(config.scenario_path).read_text(encoding="utf-8")).get("checkpoint_ids", {})
+    except Exception:  # noqa: BLE001
+        return {}
+
+
+def _json_get(data, path: str):
+    """'data.items.0.free' kabi yo'l bo'yicha JSON qiymatini oladi."""
+    for part in [p for p in (path or "").split(".") if p]:
+        if isinstance(data, list):
+            data = data[int(part)] if part.isdigit() and int(part) < len(data) else None
+        elif isinstance(data, dict):
+            data = data.get(part)
+        else:
+            return None
+    return data
+
+
+def _to_count(value) -> int | None:
+    """Bo'sh joylar soni: raqam, "12", True/False yoki ro'yxat bo'lishi mumkin."""
+    if isinstance(value, bool):
+        return 1 if value else 0
+    if isinstance(value, (int, float)):
+        return int(value)
+    if isinstance(value, (list, dict)):
+        return len(value)
+    if isinstance(value, str):
+        digits = "".join(ch for ch in value if ch.isdigit())
+        return int(digits) if digits else None
+    return None
 
 
 def _fmt(value: str, vars_: dict) -> str:
@@ -235,6 +271,86 @@ class QoldauClient:
                     await ctx.close()
                 except Exception:  # noqa: BLE001 — bot to'xtatilayotgan bo'lishi mumkin
                     pass
+
+    def availability_enabled(self) -> bool:
+        try:
+            return bool(self.scenario().get("availability", {}).get("configured"))
+        except Exception:  # noqa: BLE001
+            return False
+
+    async def available_dates(self, checkpoint: str, direction: str) -> dict[date, int | None]:
+        """Saytda qaysi kunlarda bo'sh joy borligini qaytaradi: {kun: bo'sh joylar soni (None — noma'lum)}.
+
+        Ikki usul (qoldau_scenario.json → availability.mode):
+          "api"   — saytning ichki API manziliga so'rov (tez);
+          "steps" — har bir kun uchun sahifada qadamlar, "no_slots_if" bilan (sekinroq).
+        """
+        av = self.scenario().get("availability", {})
+        if not av.get("configured"):
+            raise NotConfigured("Bo'sh kunlarni ko'rsatish hali sozlanmagan (availability.configured).")
+        start = date.today() + timedelta(days=config.min_days_ahead)
+        days = [start + timedelta(days=i) for i in range(int(av.get("days", 30)))]
+        base = {"id": "0", "date": days[0].strftime("%d.%m.%Y"), "checkpoint": checkpoint,
+                "direction": direction, "plate": "", "driver_name": "", "vehicle_type": "truck"}
+        result: dict[date, int | None] = {}
+        async with self._lock:
+            ctx = await self._context()
+            page = await ctx.new_page()
+            page.set_default_timeout(av.get("timeout_ms", 20000))
+            try:
+                if av.get("mode", "steps") == "api":
+                    result = await self._availability_api(page, av, base, days)
+                else:
+                    for day in days:
+                        vars_ = request_vars(base, day)
+                        try:
+                            for step in av["steps"]:
+                                await self._run_step(page, step, vars_)
+                        except NoSlots:
+                            continue
+                        result[day] = _to_count(vars_.get("free")) if "free" in vars_ else None
+                await self._save_state(ctx)
+            finally:
+                try:
+                    await ctx.close()
+                except Exception:  # noqa: BLE001
+                    pass
+        return {d: n for d, n in result.items() if n is None or n > 0}
+
+    async def _availability_api(self, page, av: dict, base: dict, days: list[date]) -> dict:
+        api = av["api"]
+        first = request_vars(base, days[0])
+        if api.get("open_url"):  # cookie/token paydo bo'lishi uchun avval sahifani ochamiz
+            await page.goto(self.url(_fmt(api["open_url"], first)), wait_until="networkidle")
+            await self._ensure_logged_in(page)
+        async def fetch(vars_: dict):
+            vars_ = {**vars_, "date_from_iso": days[0].isoformat(), "date_to_iso": days[-1].isoformat(),
+                     "date_from": days[0].strftime("%d.%m.%Y"), "date_to": days[-1].strftime("%d.%m.%Y")}
+            url = self.url(_fmt(api["url"], vars_))
+            if api.get("method", "GET").upper() == "POST":
+                body = json.loads(_fmt(json.dumps(api.get("body", {}), ensure_ascii=False), vars_))
+                resp = await page.request.post(url, data=body)
+            else:
+                resp = await page.request.get(url)
+            if resp.status in (401, 403):
+                raise SessionExpired("Sayt API: ruxsat yo'q (401/403) — qaytadan kiring.")
+            return await resp.json()
+        out: dict[date, int | None] = {}
+        if api.get("per_day", False):
+            for day in days:
+                data = await fetch(request_vars(base, day))
+                out[day] = _to_count(_json_get(data, api.get("free_path", "")))
+        else:
+            data = await fetch(first)
+            for item in _json_get(data, api.get("items_path", "")) or []:
+                raw = str(_json_get(item, api.get("date_field", "date")) or "")[:10]
+                try:
+                    d = (datetime.strptime(raw, "%d.%m.%Y") if "." in raw else datetime.fromisoformat(raw)).date()
+                except ValueError:
+                    continue
+                if d in days:
+                    out[d] = _to_count(_json_get(item, api.get("free_field", "free")))
+        return out
 
     async def _run_step(self, page, step: dict, vars_: dict) -> None:
         a = step["action"]

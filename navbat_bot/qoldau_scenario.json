@@ -12,6 +12,31 @@
     "balance_selector": ""
   },
 
+  "checkpoint_ids": {"khorgos": "", "dulata": "", "alashankou": ""},
+
+  "availability": {
+    "configured": false,
+    "_izoh": "Mijozlarga saytda qaysi kunlarda joy borligini ko'rsatish. mode: api (tez) yoki steps (sahifa orqali)",
+    "mode": "api",
+    "days": 30,
+    "api": {
+      "open_url": "/ru",
+      "url": "/api/ЗАМЕНИТЕ/slots?post={checkpoint_id}&from={date_from_iso}&to={date_to_iso}",
+      "method": "GET",
+      "per_day": false,
+      "items_path": "data",
+      "date_field": "date",
+      "free_field": "free"
+    },
+    "steps": [
+      {"action": "goto", "url": "/ru/admin/ЗАМЕНИТЕ/booking/create"},
+      {"action": "select", "selector": "select[name='checkpoint']", "label": "{checkpoint_name}"},
+      {"action": "fill", "selector": "input[name='date']", "value": "{date}"},
+      {"action": "click", "selector": "text=Найти"},
+      {"action": "no_slots_if", "selector": "text=Нет свободных"}
+    ]
+  },
+
   "booking": {
     "configured": false,
     "timeout_ms": 20000,
